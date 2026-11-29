@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>同志、増やせ</title>
+<meta name="theme-color" content="#8b0d1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="同志、増やせ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="rankbox">
+    <div class="rank-label">階級</div>
+    <div id="rank" class="rank">同志</div>
+  </div>
+  <div class="combox">
+    <div class="com-num"><span>👥</span> <b id="com">0</b></div>
+    <div class="com-rate">毎秒 +<span id="comRate">0</span></div>
+  </div>
+  <button id="speech" class="speech">📣<span>演説</span></button>
+</header>
+
+<div class="radio"><span class="radio-tag">📻 国営ラジオ</span><div class="radio-win"><div id="radioText" class="radio-text"></div></div></div>
+
+<nav id="tabs" class="tabs"></nav>
+
+<main id="main"></main>
+
+<div id="buybar" class="buybar">
+  <span>購入数</span>
+  <button data-q="1" class="on">×1</button><button data-q="10">×10</button><button data-q="100">×100</button><button data-q="max">最大</button>
+</div>
+
+<div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+
+<script src="game.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

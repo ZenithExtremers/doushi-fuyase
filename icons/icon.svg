@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="96" fill="#8b0d1f"/>
+<g transform="translate(256 256)">
+<g fill="#f6c343">
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(0)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(30)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(60)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(90)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(120)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(150)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(180)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(210)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(240)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(270)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(300)"/>
+<rect x="-22" y="-205" width="44" height="60" rx="6" transform="rotate(330)"/>
+</g>
+<circle r="165" fill="#f6c343"/><circle r="135" fill="#c8102e"/>
+<g fill="#5fb84f" stroke="#2c6b28" stroke-width="4">
+<ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(-200)"/><ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(200)"/>
+<ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(-214)"/><ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(214)"/>
+<ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(-228)"/><ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(228)"/>
+<ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(-242)"/><ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(242)"/>
+<ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(-256)"/><ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(256)"/>
+<ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(-270)"/><ellipse cx="0" cy="-118" rx="14" ry="26" transform="rotate(270)"/>
+</g>
+<text y="52" text-anchor="middle" font-size="150" font-family="Noto Sans CJK JP" font-weight="900" fill="#f6c343">同</text>
+</g>
+</svg>
