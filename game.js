@@ -7,7 +7,6 @@
   const RATE = [1, 0.5, 0.3, 0.2, 0.1];      // 1体あたり毎秒、1つ下の段を生む量
   const COST_PREV = [10, 20, 30, 40, 50];     // 1つ下の段を何個使うか
   const COST_COM = [1, 5, 25, 150, 1000];     // 同志を何人使うか
-  const GROWTH = 1.08;                        // 自分で買うたびに値上がり
 
   const INDUSTRIES = [
     { id: 'agri', name: '農業', unlockRank: 0, comFactor: 1, resName: 'キャベツ', resIcon: '🥬',
@@ -124,16 +123,14 @@
   }
 
   // ---- 購入 ----
-  // qty 個買うときの合計コスト
+  // qty 個買うときの合計コスト（値段はずっと同じ）
   function cost(s, id, tier, qty) {
-    const b = s.ind[id].bought[tier], f = Math.pow(GROWTH, b) * (Math.pow(GROWTH, qty) - 1) / (GROWTH - 1);
-    return { prev: COST_PREV[tier] * f, com: COST_COM[tier] * IND[id].comFactor * f };
+    return { prev: COST_PREV[tier] * qty, com: COST_COM[tier] * IND[id].comFactor * qty };
   }
   function prevAmount(s, id, tier) { return tier === 0 ? s.ind[id].res : s.ind[id].units[tier - 1]; }
   function maxAffordable(s, id, tier) {
-    const b = s.ind[id].bought[tier], r = GROWTH, base = Math.pow(r, b);
-    const q = (budget, c) => Math.floor(Math.log(budget * (r - 1) / (c * base) + 1) / Math.log(r) + 1e-9);
-    return Math.max(0, Math.min(q(prevAmount(s, id, tier), COST_PREV[tier]), q(s.comrades, COST_COM[tier] * IND[id].comFactor)));
+    return Math.max(0, Math.floor(Math.min(prevAmount(s, id, tier) / COST_PREV[tier],
+      s.comrades / (COST_COM[tier] * IND[id].comFactor)) + 1e-9));
   }
   function buy(s, id, tier, qty) {
     if (!unlocked(s, id)) return 0;
