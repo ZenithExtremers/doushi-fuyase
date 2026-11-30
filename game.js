@@ -5,12 +5,12 @@
   const RANKS = ['同志', '班長', '委員', '大臣', '偉大なる指導者'];
   const TIERS = 10;
   // 1体あたり毎秒、1つ下の段を生む量
-  const RATE = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; // どの段も1体あたり最低毎秒1
+  const RATE = [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9]; // 1段上がるごとに生産10倍（畑は毎秒農夫10、集団農場は毎秒畑100）
   const PLAN_LEN = 5 * 86400 * 1000; // 1回の計画は最大5日
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
-  const COST_PREV = [10, 50, 200, 1000, 5000, 2e4, 1e5, 5e5, 2e6, 1e7];
+  const COST_PREV = [10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e9, 1e11, 1e12];
   // どの施設にも大元の資源（キャベツ・鋼材など）が要る
-  const COST_RES = [0, 1e3, 1e6, 1e10, 1e15, 1e20, 1e25, 1e30, 1e40, 1e50];
+  const COST_RES = [0, 1e3, 1e6, 1e15, 1e20, 1e30, 1e40, 1e60, 1e80, 1e100];
   // 同志は産業ごとに一律（どの段でも同じ人数）
 
   const INDUSTRIES = [
@@ -33,10 +33,10 @@
 
   // 昇進までの任務（各ランク3つ）
   const RANK_MISSIONS = [
-    [{ t: 'units', ind: 'agri', tier: 0, n: 25 }, { t: 'res', ind: 'agri', n: 5000 }, { t: 'units', ind: 'agri', tier: 1, n: 10 }],
-    [{ t: 'units', ind: 'agri', tier: 2, n: 10 }, { t: 'tower', n: 3 }, { t: 'units', ind: 'steel', tier: 0, n: 25 }],
-    [{ t: 'units', ind: 'agri', tier: 3, n: 10 }, { t: 'units', ind: 'steel', tier: 2, n: 10 }, { t: 'units', ind: 'arms', tier: 0, n: 25 }],
-    [{ t: 'units', ind: 'agri', tier: 4, n: 10 }, { t: 'units', ind: 'arms', tier: 2, n: 10 }, { t: 'units', ind: 'space', tier: 0, n: 25 }],
+    [{ t: 'units', ind: 'agri', tier: 0, n: 100 }, { t: 'res', ind: 'agri', n: 1e6 }, { t: 'units', ind: 'agri', tier: 1, n: 100 }],
+    [{ t: 'units', ind: 'agri', tier: 2, n: 100 }, { t: 'tower', n: 5 }, { t: 'units', ind: 'steel', tier: 0, n: 100 }],
+    [{ t: 'units', ind: 'agri', tier: 3, n: 100 }, { t: 'units', ind: 'steel', tier: 2, n: 100 }, { t: 'units', ind: 'arms', tier: 0, n: 100 }],
+    [{ t: 'units', ind: 'agri', tier: 4, n: 100 }, { t: 'units', ind: 'arms', tier: 2, n: 100 }, { t: 'units', ind: 'space', tier: 0, n: 100 }],
   ];
 
   function newState(now) {

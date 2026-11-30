@@ -1,4 +1,4 @@
-const CACHE = 'doushi-fuyase-v12';
+const CACHE = 'doushi-fuyase-v13';
 const FILES = ['./', 'index.html', 'style.css', 'game.js', 'app.js', 'audio.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png'];
 // 新しい版を確実に取る：ブラウザに残った古いファイルを使わず、毎回サーバーに確かめる
