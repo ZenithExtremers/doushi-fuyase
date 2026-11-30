@@ -93,7 +93,7 @@
     // 資源
     const card = el('div', 'rescard');
     const ic = el('button', 'resicon', d.resIcon);
-    ic.onclick = e => { const g = G.harvest(S, d.id); floatText(e, '+' + fmt(g)); update(); };
+    ic.onclick = e => { Sound.play('tap'); const g = G.harvest(S, d.id); floatText(e, '+' + fmt(g)); update(); };
     const info = el('div', 'resinfo');
     info.innerHTML = `<div class="resname">${d.resName}</div><div class="resamt" data-r="amt"></div><div class="resrate" data-r="rate"></div><div class="hint">アイコンをタップで手作業</div>`;
     card.append(ic, info); m.appendChild(card);
@@ -107,7 +107,7 @@
       const row = el('div', 'row');
       row.innerHTML = `<div class="ic">${t[1]}</div><div class="info"><div class="nm">${t[0]}</div><div class="own"></div><div class="sub"></div></div>`;
       const b = el('button', 'buy');
-      b.onclick = () => { const n = G.buy(S, d.id, k, wantQty(d.id, k)); if (n) { if (S.ind[d.id].bought[k] === n && k > 0) radio(`${t[0]}が初めて建設されました！${d.name}の未来は明るい！`); update(); } };
+      b.onclick = () => { const n = G.buy(S, d.id, k, wantQty(d.id, k)); if (n) { Sound.play('buy'); if (S.ind[d.id].bought[k] === n && k > 0) radio(`${t[0]}が初めて建設されました！${d.name}の未来は明るい！`); update(); } };
       row.appendChild(b); m.appendChild(row);
       refs.rows.push({ own: row.querySelector('.own'), sub: row.querySelector('.sub'), b, k });
     }
@@ -117,7 +117,7 @@
     const rr = el('div', 'row special');
     rr.innerHTML = `<div class="ic">🧪</div><div class="info"><div class="nm">${d.name}研究所</div><div class="sub"></div></div>`;
     const rb = el('button', 'buy');
-    rb.onclick = () => { if (G.buyResearch(S, d.id)) { radio(`${d.name}研究所が画期的な発見！${d.resName}の生産が2倍になりました！`); update(); } };
+    rb.onclick = () => { if (G.buyResearch(S, d.id)) { Sound.play('upgrade'); radio(`${d.name}研究所が画期的な発見！${d.resName}の生産が2倍になりました！`); update(); } };
     rr.appendChild(rb); m.appendChild(rr);
     refs.research = { sub: rr.querySelector('.sub'), b: rb };
 
@@ -125,7 +125,7 @@
       const tr = el('div', 'row special');
       tr.innerHTML = `<div class="ic">📢</div><div class="info"><div class="nm">宣伝塔</div><div class="sub"></div></div>`;
       const tb = el('button', 'buy');
-      tb.onclick = () => { if (G.buyTower(S)) { if (S.tower % 5 === 0) radio(`宣伝塔がLv${S.tower}に！国民の${Math.floor(90 + Math.random() * 10)}%が自発的に同志になりました！`); update(); } };
+      tb.onclick = () => { if (G.buyTower(S)) { Sound.play('buy'); if (S.tower % 5 === 0) radio(`宣伝塔がLv${S.tower}に！国民の${Math.floor(90 + Math.random() * 10)}%が自発的に同志になりました！`); update(); } };
       tr.appendChild(tb); m.appendChild(tr);
       refs.tower = { sub: tr.querySelector('.sub'), b: tb };
     }
@@ -154,7 +154,7 @@
         const r = G.claim(S, i);
         if (!r) return;
         save();
-        if (r.promoted) promoted(r); else { radio(`任務「${G.missionText(ms).replace(/^\S+ /, '')}」完了！指導部は満足しています。`); renderMain(); renderTabs(); }
+        if (r.promoted) promoted(r); else { Sound.play('claim'); radio(`任務「${G.missionText(ms).replace(/^\S+ /, '')}」完了！指導部は満足しています。`); renderMain(); renderTabs(); }
       };
       c.querySelector('.mrow').appendChild(b);
       m.appendChild(c);
@@ -194,7 +194,7 @@
       const row = el('div', 'row special');
       row.innerHTML = `<div class="ic">${u.icon}</div><div class="info"><div class="nm"></div><div class="sub"></div></div>`;
       const b = el('button', 'buy');
-      b.onclick = () => { if (G.buyUp(S, u.id)) { radio(`「${u.name}」が発令されました！全国民が歓喜の涙を流しています！`); save(); update(); } };
+      b.onclick = () => { if (G.buyUp(S, u.id)) { Sound.play('upgrade'); radio(`「${u.name}」が発令されました！全国民が歓喜の涙を流しています！`); save(); update(); } };
       row.appendChild(b); m.appendChild(row);
       refs.ups.push({ u, nm: row.querySelector('.nm'), sub: row.querySelector('.sub'), b });
     });
@@ -210,7 +210,7 @@
     $('modal').classList.remove('hidden');
     $('planNo').onclick = () => $('modal').classList.add('hidden');
     $('planGo').onclick = () => {
-      S = G.newPlan(S, Date.now()); save();
+      S = G.newPlan(S, Date.now()); save(); Sound.play('plan');
       $('modal').classList.add('hidden');
       radio(`第${S.plan.n}次五カ年計画が始まりました！前の計画は予定を大幅に上回って達成されたことになりました！`);
       tab = 'plan'; renderTabs(); renderMain();
@@ -291,6 +291,7 @@
     $('ok').onclick = () => $('modal').classList.add('hidden');
   }
   function promoted(r) {
+    Sound.play('promote');
     const name = G.rankName(S);
     let extra = '';
     if (r.unlocked) extra = `<p><b>${r.unlocked.resIcon} ${r.unlocked.name}産業</b>が開放されました！</p>`;
@@ -313,6 +314,7 @@
     const changed = r.plans.length > 0;
     S = r.s;
     if (changed) {
+      Sound.play('plan');
       const total = r.plans.reduce((a, p) => a + p.gain, 0);
       const li = r.plans.map(p => `<li><span>第${p.from}次計画 終了</span><b>+${p.gain}pt</b></li>`).join('');
       modal(`<div class="big">📅</div><h2>計画の期限</h2><p>五カ年計画の期限が来たため、自動で<b>第${S.plan.n}次五カ年計画</b>が始まりました。</p><ul>${li}</ul><p>計画ポイント 合計 +${total}</p>`);
@@ -331,10 +333,13 @@
 
   // ---------- 操作 ----------
   $('speech').onclick = e => {
-    const g = G.speech(S); floatText(e, '+' + fmt(g) + '人');
+    Sound.play('speech'); const g = G.speech(S); floatText(e, '+' + fmt(g) + '人');
     if (S.speeches % 25 === 0) radio(`指導者の${S.speeches}回目の演説に感動し、同志が${fmt(g)}人増えました！`);
     update();
   };
+  const mute = $('mute');
+  mute.textContent = Sound.isOn() ? '🔊' : '🔇';
+  mute.onclick = () => { mute.textContent = Sound.toggle() ? '🔊' : '🔇'; };
   document.querySelectorAll('#buybar button').forEach(b => b.onclick = () => {
     qty = b.dataset.q;
     document.querySelectorAll('#buybar button').forEach(x => x.classList.toggle('on', x === b));
