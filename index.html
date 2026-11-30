@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>同志、増やせ</title>
-<meta name="theme-color" content="#8b0d1f">
+<meta name="theme-color" content="#3a3a3a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,29 +15,46 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header id="top">
-  <div class="rankbox">
-    <div class="rank-label" id="rankLabel">階級</div>
-    <div id="rank" class="rank">同志</div>
+<header class="top">
+  <div class="emblem" id="emblem"><img src="icons/icon.svg" alt=""><i id="emDot" hidden></i></div>
+  <div class="topright">
+    <div class="pills">
+      <div class="pill green"><span class="pi">👥</span><b id="com">0</b><button id="speechMini" class="plus">＋</button></div>
+      <div class="pill"><span class="pi">📅</span><b id="pts">0</b></div>
+      <div class="pill"><span class="pi">🎖️</span><b id="medals">0</b></div>
+      <button id="mute" class="mute" aria-label="音のオンオフ">🔊</button>
+    </div>
+    <div class="rankrow">
+      <b class="rankname" id="rank">同志</b>
+      <div class="seg" id="seg"></div>
+      <span class="segtxt" id="segTxt">0/3</span>
+    </div>
   </div>
-  <div class="combox">
-    <div class="com-num"><span>👥</span> <b id="com">0</b></div>
-    <div class="com-rate">毎秒 +<span id="comRate">0</span></div>
-  </div>
-  <button id="mute" class="mute" aria-label="音のオンオフ">🔊</button>
-  <button id="speech" class="speech">📣<span>演説</span></button>
 </header>
 
-<div class="radio"><span class="radio-tag">📻 国営ラジオ</span><div class="radio-win"><div id="radioText" class="radio-text"></div></div></div>
+<div class="radio"><span class="radio-tag">📻</span><div class="radio-win"><div id="radioText" class="radio-text"></div></div><span class="plantime" id="planTime"></span></div>
 
-<nav id="tabs" class="tabs"></nav>
+<section class="missions" id="missions"></section>
+
+<section class="resband">
+  <button class="resbig" id="resBig"><span class="ri" id="resIcon">🥬</span><b id="resAmt">0</b></button>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<div class="modebar" id="modebar">
+  <span class="rateinfo" id="rateInfo"></span>
+  <button class="modebtn" id="modeBtn">×1</button>
+</div>
 
 <main id="main"></main>
 
-<div id="buybar" class="buybar">
-  <span>購入数</span>
-  <button data-q="1" class="on">×1</button><button data-q="10">×10</button><button data-q="100">×100</button><button data-q="max">最大</button>
-</div>
+<nav class="bottom">
+  <button data-v="prod" class="on"><span>🏭</span>生産</button>
+  <button data-v="state"><span>🧪</span>国家計画</button>
+  <button id="speech" class="speech"><span>📣</span>演説</button>
+  <button data-v="plan"><span>📅</span>五カ年計画</button>
+  <button data-v="info"><span>📜</span>記録</button>
+</nav>
 
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
 

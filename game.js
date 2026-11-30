@@ -10,7 +10,7 @@
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
   const COST_PREV = [10, 50, 100, 150, 200, 300, 500, 1000, 2000, 10000];
   // どの施設にも大元の資源（キャベツ・鋼材など）が要る
-  const COST_RES = [0, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10];
+  const COST_RES = [0, 1e3, 1e5, 1e7, 1e9, 1e11, 1e13, 1e15, 1e17, 1e19];
   // 同志は産業ごとに一律（どの段でも同じ人数）
 
   const INDUSTRIES = [
@@ -304,11 +304,11 @@
   function rankName(s) { return RANKS[Math.min(s.rank, RANKS.length - 1)] + (s.stars ? '★' + s.stars : ''); }
 
   // ---- 表示 ----
-  const UNITS = [[1e16, '京'], [1e12, '兆'], [1e8, '億'], [1e4, '万']];
+  const UNITS = [[1e48, '極'], [1e44, '載'], [1e40, '正'], [1e36, '澗'], [1e32, '溝'], [1e28, '穣'], [1e24, '秭'], [1e20, '垓'], [1e16, '京'], [1e12, '兆'], [1e8, '億'], [1e4, '万']];
   function fmt(n) {
     if (!isFinite(n)) return '∞';
     if (n < 0) return '-' + fmt(-n);
-    if (n >= 1e20) return n.toExponential(2).replace('e+', 'e');
+    if (n >= 1e52) return n.toExponential(2).replace('e+', 'e');
     for (const [v, u] of UNITS) if (n >= v) { const x = n / v; return (x >= 100 ? Math.floor(x) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + u; }
     if (n < 10 && n % 1) return n.toFixed(1);
     return String(Math.floor(n));
