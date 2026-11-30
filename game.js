@@ -8,20 +8,19 @@
   const RATE = [1, 0.5, 0.3, 0.2, 0.15, 0.1, 0.08, 0.06, 0.04, 0.02];
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
   const COST_PREV = [10, 20, 30, 50, 80, 150, 400, 1500, 5000, 20000];
-  // 同志を何人使うか
-  const COST_COM = [1, 5, 25, 150, 1000, 5e3, 3e4, 2e5, 2e6, 3e7];
+  // 同志は産業ごとに一律（どの段でも同じ人数）
 
   const INDUSTRIES = [
-    { id: 'agri', name: '農業', unlockRank: 0, comFactor: 1, resName: 'キャベツ', resIcon: '🥬',
+    { id: 'agri', name: '農業', unlockRank: 0, comCost: 1, resName: 'キャベツ', resIcon: '🥬',
       tiers: [['農夫', '👨‍🌾'], ['畑', '🌱'], ['集団農場', '🚜'], ['農村', '🏘️'], ['郡', '🏞️'],
         ['地方', '🗺️'], ['州', '🏛️'], ['自治共和国', '🏰'], ['連邦', '🌐'], ['キャベツ大陸', '🌍']] },
-    { id: 'steel', name: '鉄鋼', unlockRank: 1, comFactor: 20, resName: '鋼材', resIcon: '🔩',
+    { id: 'steel', name: '鉄鋼', unlockRank: 1, comCost: 2, resName: '鋼材', resIcon: '🔩',
       tiers: [['溶接工', '👷'], ['溶鉱炉', '🔥'], ['圧延工場', '⚙️'], ['製鉄所', '🏭'], ['コンビナート', '🏗️'],
         ['工業都市', '🌆'], ['工業地帯', '🏙️'], ['工業州', '🌇'], ['鋼鉄共和国', '🛡️'], ['鋼鉄大陸', '🌋']] },
-    { id: 'arms', name: '兵器', unlockRank: 2, comFactor: 200, resName: '砲弾', resIcon: '💣',
+    { id: 'arms', name: '兵器', unlockRank: 2, comCost: 3, resName: '砲弾', resIcon: '💣',
       tiers: [['兵士', '🪖'], ['工廠', '🔧'], ['弾薬庫', '📦'], ['兵器工場', '🏭'], ['戦車工場', '🛞'],
         ['軍港', '⚓'], ['軍管区', '🚩'], ['軍事州', '⭐'], ['要塞国家', '🏯'], ['鉄の大陸', '🗿']] },
-    { id: 'space', name: '宇宙開発', unlockRank: 3, comFactor: 3000, resName: '燃料', resIcon: '🛢️',
+    { id: 'space', name: '宇宙開発', unlockRank: 3, comCost: 4, resName: '燃料', resIcon: '🛢️',
       tiers: [['技師', '🧑‍🔬'], ['発射台', '🗼'], ['管制塔', '📡'], ['ロケット工場', '🚀'], ['宇宙基地', '🛰️'],
         ['軌道ステーション', '🛸'], ['宇宙都市', '🌃'], ['月面州', '🌕'], ['火星州', '🔴'], ['銀河連邦', '🌌']] },
   ];
@@ -91,8 +90,8 @@
   const PT_WEIGHT = [1, 10, 100, 1000];
   function planGain(s) {
     let sum = 0;
-    INDUSTRIES.forEach((d, i) => { const e = Math.log10(1 + Math.max(0, s.ind[d.id].res) * PT_WEIGHT[i]) - 5; if (e > 0) sum += e * e; });
-    return Math.floor(sum);
+    INDUSTRIES.forEach((d, i) => { const e = Math.log10(1 + Math.max(0, s.ind[d.id].res) * PT_WEIGHT[i]) - 14; if (e > 0) sum += e; });
+    return Math.floor(sum / 2);
   }
   function newPlan(s, now) {
     const gain = planGain(s);
@@ -198,12 +197,12 @@
   // ---- 購入 ----
   function prevCost(s, tier) { return COST_PREV[tier] * thriftMult(upLv(s, 'thrift')); }
   function cost(s, id, tier, qty) {
-    return { prev: prevCost(s, tier) * qty, com: COST_COM[tier] * IND[id].comFactor * qty };
+    return { prev: prevCost(s, tier) * qty, com: IND[id].comCost * qty };
   }
   function prevAmount(s, id, tier) { return tier === 0 ? s.ind[id].res : s.ind[id].units[tier - 1]; }
   function maxAffordable(s, id, tier) {
     return Math.max(0, Math.floor(Math.min(prevAmount(s, id, tier) / prevCost(s, tier),
-      s.comrades / (COST_COM[tier] * IND[id].comFactor)) + 1e-9));
+      s.comrades / IND[id].comCost) + 1e-9));
   }
   function buy(s, id, tier, qty) {
     if (!unlocked(s, id)) return 0;
@@ -215,13 +214,13 @@
     st.units[tier] += qty; st.bought[tier] += qty;
     return qty;
   }
-  function towerCost(s) { return Math.ceil(50 * Math.pow(2.2, s.tower) * thriftMult(upLv(s, 'thrift'))); }
+  function towerCost(s) { return Math.ceil(1000 * Math.pow(6, s.tower) * thriftMult(upLv(s, 'thrift'))); }
   function buyTower(s) {
     const c = towerCost(s);
     if (s.ind.agri.res < c) return false;
     s.ind.agri.res -= c; s.tower++; return true;
   }
-  function researchCost(s, id) { return Math.ceil(500 * Math.pow(8, s.ind[id].research) * thriftMult(upLv(s, 'thrift'))); }
+  function researchCost(s, id) { return Math.ceil(1e4 * Math.pow(100, s.ind[id].research) * thriftMult(upLv(s, 'thrift'))); }
   function buyResearch(s, id) {
     const c = researchCost(s, id), st = s.ind[id];
     if (!unlocked(s, id) || st.res < c) return false;
