@@ -8,9 +8,9 @@
   const RATE = [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9]; // 1段上がるごとに生産10倍（畑は毎秒農夫10、集団農場は毎秒畑100）
   const PLAN_LEN = 5 * 86400 * 1000; // 1回の計画は最大5日
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
-  const COST_PREV = [10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e9, 1e11, 1e12];
+  const COST_PREV = [10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e9, 1e11, 5e11];
   // どの施設にも大元の資源（キャベツ・鋼材など）が要る
-  const COST_RES = [0, 1e3, 1e6, 1e15, 1e20, 1e30, 1e40, 1e60, 1e80, 1e100];
+  const COST_RES = [0, 1e3, 1e6, 1e15, 1e20, 1e30, 1e40, 1e60, 1e80, 1e90];
   // 同志は産業ごとに一律（どの段でも同じ人数）
 
   const INDUSTRIES = [
@@ -33,10 +33,10 @@
 
   // 昇進までの任務（各ランク3つ）
   const RANK_MISSIONS = [
-    [{ t: 'units', ind: 'agri', tier: 0, n: 100 }, { t: 'res', ind: 'agri', n: 1e6 }, { t: 'units', ind: 'agri', tier: 1, n: 100 }],
-    [{ t: 'units', ind: 'agri', tier: 2, n: 100 }, { t: 'tower', n: 5 }, { t: 'units', ind: 'steel', tier: 0, n: 100 }],
-    [{ t: 'units', ind: 'agri', tier: 3, n: 100 }, { t: 'units', ind: 'steel', tier: 2, n: 100 }, { t: 'units', ind: 'arms', tier: 0, n: 100 }],
-    [{ t: 'units', ind: 'agri', tier: 4, n: 100 }, { t: 'units', ind: 'arms', tier: 2, n: 100 }, { t: 'units', ind: 'space', tier: 0, n: 100 }],
+    [{ t: 'units', ind: 'agri', tier: 1, n: 1e6 }, { t: 'tower', n: 10 }, { t: 'units', ind: 'agri', tier: 2, n: 100 }],
+    [{ t: 'units', ind: 'agri', tier: 5, n: 1 }, { t: 'tower', n: 20 }, { t: 'units', ind: 'steel', tier: 2, n: 100 }],
+    [{ t: 'units', ind: 'agri', tier: 6, n: 1 }, { t: 'units', ind: 'steel', tier: 3, n: 100 }, { t: 'units', ind: 'arms', tier: 0, n: 100 }],
+    [{ t: 'research', ind: 'agri', n: 20 }, { t: 'units', ind: 'arms', tier: 2, n: 100 }, { t: 'units', ind: 'space', tier: 0, n: 100 }],
   ];
 
   function newState(now) {
@@ -97,7 +97,7 @@
   function planGain(s) {
     let sum = 0;
     INDUSTRIES.forEach((d, i) => { const e = Math.log10(1 + Math.max(0, s.ind[d.id].res) * PT_WEIGHT[i]) - 14; if (e > 0) sum += e; });
-    return Math.floor(sum / 2);
+    return Math.floor(sum / 3);
   }
   function planEnd(s) { return s.planStart + PLAN_LEN; }
   // now まで進める。期限を過ぎたら自動で次の計画へ（何回でも）
@@ -279,12 +279,14 @@
     if (m.t === 'units') cur = s.ind[m.ind].units[m.tier];
     else if (m.t === 'res') cur = s.ind[m.ind].res;
     else if (m.t === 'tower') cur = s.tower;
+    else if (m.t === 'research') cur = s.ind[m.ind].research;
     return [Math.min(cur, m.n), m.n];
   }
   function missionText(m) {
     if (m.t === 'units') { const t = IND[m.ind].tiers[m.tier]; return `${t[1]} ${t[0]}を${fmt(m.n)}持つ`; }
     if (m.t === 'res') { const d = IND[m.ind]; return `${d.resIcon} ${d.resName}を${fmt(m.n)}貯める`; }
     if (m.t === 'tower') return `📢 宣伝塔をLv${m.n}にする`;
+    if (m.t === 'research') return `🧪 ${IND[m.ind].name}研究所をLv${m.n}にする`;
     return '';
   }
   function canClaim(s, i) { const m = s.missions[i]; if (!m || m.done) return false; const p = progress(s, m); return p[0] >= p[1]; }

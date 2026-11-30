@@ -82,7 +82,7 @@
   function renderMissions() {
     const box = $('missions'); box.innerHTML = ''; mRefs = [];
     S.missions.forEach((ms, i) => {
-      const icon = ms.t === 'units' ? G.IND[ms.ind].tiers[ms.tier][1] : ms.t === 'res' ? G.IND[ms.ind].resIcon : '📢';
+      const icon = ms.t === 'units' ? G.IND[ms.ind].tiers[ms.tier][1] : ms.t === 'res' ? G.IND[ms.ind].resIcon : ms.t === 'research' ? '🧪' : '📢';
       const c = el('button', 'mc');
       c.innerHTML = `<div class="mt"><span>${icon}</span><div>${G.missionText(ms).replace(/^\S+ /, '')}</div></div><div class="mp"><i></i><b></b></div>`;
       c.onclick = () => claimMission(i);
