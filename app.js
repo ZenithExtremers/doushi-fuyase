@@ -14,8 +14,8 @@
 
   let ind = 'agri';      // 表示中の産業
   let view = 'prod';     // prod / state / plan / info
-  const MODES = ['1', '10', '100', 'max'];
-  let mode = 0;
+  const MODES = [1, 10, 25, 50, 100]; // 買える最大数の何%を買うか
+  let mode = 4;
 
   // ---------- 国営ラジオ ----------
   const LINES = [
@@ -151,7 +151,7 @@
   }
   function wantQty(id, k) {
     const max = G.maxAffordable(S, id, k);
-    return MODES[mode] === 'max' ? Math.max(1, max) : +MODES[mode];
+    return Math.max(1, Math.floor(max * MODES[mode] / 100));
   }
 
   // 国家計画（研究所・宣伝塔）
@@ -258,7 +258,7 @@
     $('resAmt').textContent = fmt(st.res);
     const eff = { steel: `全資源 +${Math.round((G.steelBonus(S) - 1) * 100)}%`, arms: `同志 +${Math.round((G.armsBonus(S) - 1) * 100)}%`, space: `幸運 +${G.fuelLuck(S)}%` }[d.id];
     $('rateInfo').textContent = `${d.resIcon} ${perSec(G.rateOf(S, d.id, -1))}　倍率×${fmt(G.mult(S, d.id))}　` + (eff ? `効果：${eff}` : `👥 ${perSec(G.comradeRate(S))}`);
-    $('modeBtn').textContent = MODES[mode] === 'max' ? '最大' : '×' + MODES[mode];
+    $('modeBtn').textContent = MODES[mode] + '%';
 
     if (refs.rows) refs.rows.forEach(r => {
       const k = r.k, t = d.tiers[k];
@@ -269,7 +269,7 @@
       const carry = st.cr ? (k === 0 ? st.cr[G.TIERS] : st.cr[k - 1]) || 0 : 0;
       r.fill.style.width = rate <= 0 ? '0%' : rate >= 1 ? '100%' : Math.round(carry * 100) + '%';
       const max = G.maxAffordable(S, d.id, k);
-      const q = MODES[mode] === 'max' ? Math.max(1, max) : +MODES[mode];
+      const q = wantQty(d.id, k);
       const c = G.cost(S, d.id, k, q);
       r.b.innerHTML = `×${fmt(q)} ${t[0]}を${k === 0 ? '雇う' : '建てる'}<small>${lowerIcon}${fmt(c.prev)}${k ? ' ' + d.resIcon + fmt(c.res) : ''} 👥${fmt(c.com)}</small>`;
       r.b.disabled = max < q;
