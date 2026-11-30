@@ -388,5 +388,5 @@
   setTimeout(nextRadio, 300);
   if (S.speeches === 0 && S.rank === 0) radio('ようこそ、新たなる同志よ。キャベツを増やし、同志を増やし、国家を増やせ！');
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 })();
