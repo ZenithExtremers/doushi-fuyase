@@ -14,7 +14,7 @@
     if (!AC && !offline) return;
     ctx = offline || new AC();
     master = ctx.createGain(); master.gain.value = on ? 0.9 : 0; master.connect(ctx.destination);
-    bgmGain = ctx.createGain(); bgmGain.gain.value = 0.3; bgmGain.connect(master);
+    bgmGain = ctx.createGain(); bgmGain.gain.value = 0.22; bgmGain.connect(master);
     // 大聖堂のような残響
     const rev = ctx.createConvolver(), len = ctx.sampleRate * 3.5, ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5); }
@@ -66,7 +66,7 @@
   }
 
   // ---- 荘厳な国歌（オリジナル・16小節ループ、4/4拍子） ----
-  const BPM = 66, BEAT = 60 / BPM, SUB = 0.5; // 8分音符単位
+  const BPM = 58, BEAT = 60 / BPM, SUB = 0.5; // 8分音符単位（ゆっくり重く）
   const N = { C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81, B5: 83, C6: 84, D6: 86 };
   const MEL = [
     ['C5', 2], ['E5', 1], ['G5', 1], ['A5', 2], ['G5', 2], ['F5', 1.5], ['E5', .5], ['D5', 1], ['E5', 1], ['C5', 4],
@@ -107,13 +107,43 @@
     o.connect(f); o2.connect(f); f.connect(g); g.connect(bgmGain);
     o.start(t); o2.start(t); o.stop(t + dur + 0.7); o2.stop(t + dur + 0.7);
   }
+  // 腹に響く超低音（サブベース）
+  function subBass(t, midi, dur, vol) {
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = 'sine'; o.frequency.value = mtof(midi);
+    o2.type = 'triangle'; o2.frequency.value = mtof(midi) * 2;
+    f.type = 'lowpass'; f.frequency.value = 180;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.15);
+    g.gain.setValueAtTime(vol, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.8);
+    o.connect(g); o2.connect(f); f.connect(g); g.connect(bgmGain);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.9); o2.stop(t + dur + 0.9);
+  }
+  // 低い金管（トロンボーン・チューバの合奏）
+  function lowBrass(t, midi, dur, vol) {
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = mtof(midi); o2.frequency.value = mtof(midi) * 0.998;
+    f.type = 'lowpass'; f.Q.value = 1.5;
+    f.frequency.setValueAtTime(200, t); f.frequency.linearRampToValueAtTime(900, t + 0.12); f.frequency.exponentialRampToValueAtTime(400, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.08);
+    g.gain.setValueAtTime(vol * 0.85, t + Math.max(0.1, dur - 0.1)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.3);
+    o.connect(f); o2.connect(f); f.connect(g); g.connect(bgmGain);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.35); o2.stop(t + dur + 0.35);
+  }
+  // 大太鼓（ドン）
+  function bigDrum(t, vol) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(32, t + 0.4);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    o.connect(g); g.connect(bgmGain); o.start(t); o.stop(t + 1.3);
+    noise(t, 0.12, vol * 0.25, 150, 'lowpass');
+  }
   // ティンパニ
   function timpani(t, midi, vol) {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(mtof(midi) * 1.5, t); o.frequency.exponentialRampToValueAtTime(mtof(midi), t + 0.08);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
-    o.connect(g); g.connect(bgmGain); o.start(t); o.stop(t + 1.3);
-    noise(t, 0.08, vol * 0.3, 300, 'lowpass');
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 2);
+    o.connect(g); g.connect(bgmGain); o.start(t); o.stop(t + 2.1);
+    noise(t, 0.08, vol * 0.3, 250, 'lowpass');
   }
   // シンバルのふくらみ
   function swell(t, dur, vol) {
@@ -129,25 +159,29 @@
       const bar = Math.floor(i / PER_BAR), inBar = i % PER_BAR;
       const ch = CH[BARS[bar]];
       const half = bar >= 8; // 後半はさらに厚く
+      // 主旋律は1オクターブ下げ、さらに2オクターブ下で支える
       if (melAt[i]) {
         const [m, len] = melAt[i], d = len * BEAT * 0.97;
-        brass(t, m, d, 0.14, bgmGain);
-        brass(t, m - 12, d, half ? 0.1 : 0.06, bgmGain);
-        if (half) choir(t, m, d, 0.05);
+        brass(t, m - 12, d, 0.13, bgmGain);
+        lowBrass(t, m - 24, d, half ? 0.16 : 0.11);
+        if (half) choir(t, m - 12, d, 0.05);
       }
       if (inBar === 0) {
-        const dur = 4 * BEAT;
-        ch.forEach(c => choir(t, 60 + c, dur * 0.95, 0.035));
-        strings(t, 36 + ch[0], dur * 0.95, 0.12);
-        strings(t, 48 + ch[0], dur * 0.95, 0.06);
-        timpani(t, 36 + (ch[0] % 12 >= 7 ? ch[0] - 12 : ch[0]), bar % 4 === 0 ? 0.6 : 0.4);
-        if (bar % 4 === 0) noise(t, 2, 0.05, 6000, 'highpass');
+        const dur = 4 * BEAT, r = ch[0] % 12;
+        ch.forEach(c => choir(t, 48 + c, dur * 0.95, 0.04));      // 男声の低い合唱
+        subBass(t, 24 + r, dur * 0.95, 0.35);                     // 超低音
+        strings(t, 36 + r, dur * 0.95, 0.14);
+        lowBrass(t, 36 + r, BEAT * 1.8, 0.12);                    // 頭で低い金管がズン
+        lowBrass(t, 43 + r - (r >= 5 ? 12 : 0), BEAT * 1.8, 0.08);
+        timpani(t, 33 + (r >= 7 ? r - 12 : r), bar % 4 === 0 ? 0.7 : 0.5);
+        bigDrum(t, bar % 2 === 0 ? 0.7 : 0.5);
+        if (bar % 4 === 0) noise(t, 2.5, 0.04, 5000, 'highpass');
       }
-      if (inBar === 4) timpani(t, 31 + (ch[2] % 12), 0.25);
+      if (inBar === 4) { bigDrum(t, 0.45); timpani(t, 28 + (ch[2] % 12), 0.3); lowBrass(t, 36 + ch[0] % 12, BEAT * 1.8, 0.1); }
       // 8小節目と16小節目の終わりにティンパニのロールとシンバル
       if ((bar === 7 || bar === 15) && inBar >= 4) {
-        for (let r = 0; r < 4; r++) timpani(t + r * SUB * BEAT / 4, 31, 0.12 + 0.05 * r);
-        if (inBar === 4) swell(t, 2 * BEAT, 0.12);
+        for (let k = 0; k < 4; k++) timpani(t + k * SUB * BEAT / 4, 31, 0.15 + 0.06 * k);
+        if (inBar === 4) swell(t, 2 * BEAT, 0.1);
       }
       nextT += SUB * BEAT; step++;
     }
