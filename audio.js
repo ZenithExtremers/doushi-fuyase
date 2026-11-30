@@ -32,7 +32,7 @@
     o1.type = 'sawtooth'; o2.type = 'sawtooth';
     o1.frequency.value = mtof(midi); o2.frequency.value = mtof(midi) * 1.004;
     f.type = 'lowpass'; f.Q.value = 2;
-    f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(2600, t + 0.05); f.frequency.exponentialRampToValueAtTime(1200, t + dur);
+    f.frequency.setValueAtTime(400, t); f.frequency.linearRampToValueAtTime(1600, t + 0.06); f.frequency.exponentialRampToValueAtTime(800, t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.03);
     g.gain.setValueAtTime(vol * 0.8, t + Math.max(0.04, dur - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o1.connect(f); o2.connect(f); f.connect(g); g.connect(out);
@@ -67,16 +67,17 @@
 
   // ---- 荘厳な国歌（オリジナル・16小節ループ、4/4拍子） ----
   const BPM = 58, BEAT = 60 / BPM, SUB = 0.5; // 8分音符単位（ゆっくり重く）
-  const N = { C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81, B5: 83, C6: 84, D6: 86 };
+  // ハ短調（暗く重く）
+  const N = { C5: 72, D5: 74, Eb5: 75, F5: 77, G5: 79, Ab5: 80, Bb5: 82, B5: 83, C6: 84, D6: 86 };
   const MEL = [
-    ['C5', 2], ['E5', 1], ['G5', 1], ['A5', 2], ['G5', 2], ['F5', 1.5], ['E5', .5], ['D5', 1], ['E5', 1], ['C5', 4],
-    ['E5', 2], ['G5', 1], ['C6', 1], ['B5', 2], ['A5', 2], ['G5', 1.5], ['F5', .5], ['E5', 1], ['D5', 1], ['G5', 4],
-    ['A5', 2], ['A5', 1], ['B5', 1], ['C6', 2], ['G5', 2], ['A5', 1.5], ['G5', .5], ['F5', 1], ['E5', 1], ['D5', 4],
-    ['E5', 2], ['G5', 1], ['C6', 1], ['D6', 2], ['B5', 2], ['C6', 1.5], ['B5', .5], ['A5', 1], ['G5', 1], ['C6', 4],
+    ['C5', 2], ['Eb5', 1], ['G5', 1], ['Ab5', 2], ['G5', 2], ['F5', 1.5], ['Eb5', .5], ['D5', 1], ['Eb5', 1], ['C5', 4],
+    ['Eb5', 2], ['G5', 1], ['C6', 1], ['Bb5', 2], ['Ab5', 2], ['G5', 1.5], ['F5', .5], ['Eb5', 1], ['D5', 1], ['G5', 4],
+    ['Ab5', 2], ['Ab5', 1], ['Bb5', 1], ['C6', 2], ['G5', 2], ['Ab5', 1.5], ['G5', .5], ['F5', 1], ['Eb5', 1], ['D5', 4],
+    ['Eb5', 2], ['G5', 1], ['C6', 1], ['D6', 2], ['B5', 2], ['C6', 1.5], ['Bb5', .5], ['Ab5', 1], ['G5', 1], ['C6', 4],
   ];
   // 小節ごとの和音（C=0 からの半音）
-  const CH = { C: [0, 4, 7], F: [5, 9, 12], G: [7, 11, 14], Am: [9, 12, 16], Dm: [2, 5, 9], Em: [4, 7, 11] };
-  const BARS = ['C', 'F', 'G', 'C', 'C', 'Em', 'Dm', 'G', 'F', 'C', 'F', 'G', 'C', 'G', 'F', 'C'];
+  const CH = { Cm: [0, 3, 7], Fm: [5, 8, 12], G: [7, 11, 14], Eb: [3, 7, 10], Ddim: [2, 5, 8] };
+  const BARS = ['Cm', 'Fm', 'G', 'Cm', 'Cm', 'Eb', 'Ddim', 'G', 'Fm', 'Cm', 'Fm', 'G', 'Cm', 'G', 'Fm', 'Cm'];
   const melAt = {};
   (function () { let pos = 0; MEL.forEach(([n, len]) => { melAt[Math.round(pos / SUB)] = [N[n], len]; pos += len; }); })();
   const PER_BAR = 4 / SUB, LOOP = BARS.length * PER_BAR;
@@ -175,7 +176,7 @@
         lowBrass(t, 43 + r - (r >= 5 ? 12 : 0), BEAT * 1.8, 0.08);
         timpani(t, 33 + (r >= 7 ? r - 12 : r), bar % 4 === 0 ? 0.7 : 0.5);
         bigDrum(t, bar % 2 === 0 ? 0.7 : 0.5);
-        if (bar % 4 === 0) noise(t, 2.5, 0.04, 5000, 'highpass');
+        if (bar % 8 === 0) noise(t, 2.5, 0.02, 5000, 'highpass');
       }
       if (inBar === 4) { bigDrum(t, 0.45); timpani(t, 28 + (ch[2] % 12), 0.3); lowBrass(t, 36 + ch[0] % 12, BEAT * 1.8, 0.1); }
       // 8小節目と16小節目の終わりにティンパニのロールとシンバル
