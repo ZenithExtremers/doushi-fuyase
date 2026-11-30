@@ -8,7 +8,9 @@
   const RATE = [0.125, 0.0625, 0.04, 0.025, 0.02, 0.0125, 0.01, 0.0075, 0.005, 0.0025];
   const PLAN_LEN = 5 * 86400 * 1000; // 1回の計画は最大5日
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
-  const COST_PREV = [10, 20, 30, 50, 80, 150, 400, 1500, 5000, 20000];
+  const COST_PREV = [10, 50, 100, 150, 200, 300, 500, 1000, 2000, 10000];
+  // どの施設にも大元の資源（キャベツ・鋼材など）が要る
+  const COST_RES = [0, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10];
   // 同志は産業ごとに一律（どの段でも同じ人数）
 
   const INDUSTRIES = [
@@ -52,6 +54,8 @@
     if (!s.plan) s.plan = { n: 1, pts: 0, up: {} };
     if (!s.plan.up) s.plan.up = {};
     if (!s.planStart) s.planStart = Date.now();
+    s.comrades = Math.floor(s.comrades);
+    INDUSTRIES.forEach(d => { const st = s.ind[d.id]; st.res = Math.floor(st.res); st.units = st.units.map(Math.floor); });
     // なくなった強化はポイントを返す
     ['ration', 'sleepless'].forEach(id => {
       const lv = s.plan.up[id] || 0;
@@ -82,7 +86,7 @@
   function luckP(lv) { return lv * 2; }          // %
   function luckM(lv) { return 2 + lv; }           // 倍
   function upLv(s, id) { return (s.plan && s.plan.up[id]) || 0; }
-  function upCost(s, id) { return Math.ceil(2 * Math.pow(1.33, upLv(s, id))); }
+  function upCost(s, id) { return Math.ceil(2 * Math.pow(1.42, upLv(s, id))); }
   function buyUp(s, id) {
     const u = PLAN_UPS.find(x => x.id === id), c = upCost(s, id);
     if (!u || upLv(s, id) >= u.max || s.plan.pts < c) return false;
@@ -160,15 +164,21 @@
   function luckChance(s) { return luckP(upLv(s, 'luckP')) / 100; }
   function luckMult(s) { return luckM(upLv(s, 'luckM')); }
 
-  // dt 秒ぶん生産（f は倍率）
+  // dt 秒ぶん生産（f は倍率）。増えるのは整数だけ（端数は次に持ち越し）
+  function addInt(obj, key, carryObj, ckey, x) {
+    const v = x + (carryObj[ckey] || 0), w = Math.floor(v);
+    carryObj[ckey] = v - w; obj[key] += w;
+  }
   function step(s, dt, f) {
-    s.comrades += comradeRate(s) * dt * f;
+    if (!s.cr) s.cr = {};
+    addInt(s, 'comrades', s.cr, 'com', comradeRate(s) * dt * f);
     INDUSTRIES.forEach(d => {
       if (!unlocked(s, d.id)) return;
-      const m = mult(s, d.id), u = s.ind[d.id].units, st = s.ind[d.id];
+      const m = mult(s, d.id), st = s.ind[d.id], u = st.units;
+      if (!st.cr) st.cr = new Array(TIERS + 1).fill(0);
       const add = u.map((n, k) => n * RATE[k] * (k === 0 ? m : 1) * dt * f); // add[k] → 1つ下の段へ
-      st.res += add[0];
-      for (let k = 1; k < TIERS; k++) u[k - 1] += add[k];
+      addInt(st, 'res', st.cr, TIERS, add[0]);
+      for (let k = 1; k < TIERS; k++) addInt(u, k - 1, st.cr, k - 1, add[k]);
     });
   }
   // 1秒進める（幸運の抽選つき）。幸運なら倍率を返す
@@ -212,15 +222,21 @@
     return o;
   }
 
-  // ---- 購入 ----
-  function prevCost(s, tier) { return COST_PREV[tier] * thriftMult(upLv(s, 'thrift')); }
+  // ---- 購入（1体あたりの値段はすべて整数） ----
+  function unitCost(s, id, tier) {
+    const t = thriftMult(upLv(s, 'thrift'));
+    return { prev: Math.max(1, Math.round(COST_PREV[tier] * t)), res: tier ? Math.max(1, Math.round(COST_RES[tier] * t)) : 0, com: IND[id].comCost };
+  }
   function cost(s, id, tier, qty) {
-    return { prev: prevCost(s, tier) * qty, com: IND[id].comCost * qty };
+    const c = unitCost(s, id, tier);
+    return { prev: c.prev * qty, res: c.res * qty, com: c.com * qty };
   }
   function prevAmount(s, id, tier) { return tier === 0 ? s.ind[id].res : s.ind[id].units[tier - 1]; }
   function maxAffordable(s, id, tier) {
-    return Math.max(0, Math.floor(Math.min(prevAmount(s, id, tier) / prevCost(s, tier),
-      s.comrades / IND[id].comCost) + 1e-9));
+    const c = unitCost(s, id, tier), st = s.ind[id];
+    let q = Math.min(Math.floor(prevAmount(s, id, tier) / c.prev), Math.floor(s.comrades / c.com));
+    if (c.res) q = Math.min(q, Math.floor(st.res / c.res));
+    return Math.max(0, q);
   }
   function buy(s, id, tier, qty) {
     if (!unlocked(s, id)) return 0;
@@ -228,6 +244,7 @@
     if (qty <= 0) return 0;
     const c = cost(s, id, tier, qty), st = s.ind[id];
     if (tier === 0) st.res -= c.prev; else st.units[tier - 1] -= c.prev;
+    st.res -= c.res;
     s.comrades -= c.com;
     st.units[tier] += qty; st.bought[tier] += qty;
     return qty;
@@ -247,11 +264,11 @@
 
   // ---- 手動 ----
   function speech(s) {
-    const g = Math.max(1, comradeRate(s) * 2) * Math.pow(2, upLv(s, 'oratory'));
+    const g = Math.floor(Math.max(1, comradeRate(s) * 2) * Math.pow(2, upLv(s, 'oratory')));
     s.comrades += g; s.speeches++; return g;
   }
   function harvest(s, id) {
-    const g = Math.max(1 + s.rank, rateOf(s, id, -1) * 0.5) * Math.pow(2, upLv(s, 'oratory'));
+    const g = Math.floor(Math.max(1 + s.rank, rateOf(s, id, -1) * 0.5) * Math.pow(2, upLv(s, 'oratory')));
     s.ind[id].res += g; return g;
   }
 
@@ -299,7 +316,7 @@
 
   const api = { RANKS, TIERS, INDUSTRIES, IND, PLAN_UPS, migrate, upLv, upCost, buyUp, planGain, newPlan,
     luckChance, luckMult, PLAN_LEN, planEnd, advance, newState, second, tick, offline, unlocked, mult, comradeRate, rateOf,
-    cost, maxAffordable, buy, towerCost, buyTower, researchCost, buyResearch, speech, harvest,
+    cost, unitCost, maxAffordable, buy, towerCost, buyTower, researchCost, buyResearch, speech, harvest,
     progress, missionText, canClaim, claim, rankName, fmt, makeMissions };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.G = api;
 })(this);

@@ -252,17 +252,17 @@
     if (!refs.rows) return;
     const st = S.ind[d.id];
     refs.amt.textContent = fmt(st.res);
-    refs.rate.textContent = `毎秒 +${fmt(G.rateOf(S, d.id, -1))}（倍率×${fmt(G.mult(S, d.id))}）`;
+    refs.rate.textContent = `${perSec(G.rateOf(S, d.id, -1))}（倍率×${fmt(G.mult(S, d.id))}）`;
     refs.rows.forEach(r => {
       const k = r.k, t = d.tiers[k];
       const lower = k === 0 ? d.resName : d.tiers[k - 1][0];
       r.own.textContent = fmt(st.units[k]);
-      r.sub.textContent = `毎秒 ${lower} +${fmt(G.rateOf(S, d.id, k - 1))}`;
+      r.sub.textContent = `${lower} ${perSec(G.rateOf(S, d.id, k - 1))}`;
       const max = G.maxAffordable(S, d.id, k);
       const q = qty === 'max' ? Math.max(1, max) : +qty;
       const c = G.cost(S, d.id, k, q);
       const prevIcon = k === 0 ? d.resIcon : d.tiers[k - 1][1];
-      r.b.innerHTML = `${k === 0 ? '雇う' : '建てる'} ×${fmt(q)}<small>${prevIcon}${fmt(c.prev)} 👥${fmt(c.com)}</small>`;
+      r.b.innerHTML = `${k === 0 ? '雇う' : '建てる'} ×${fmt(q)}<small>${prevIcon}${fmt(c.prev)}${k ? ' ' + d.resIcon + fmt(c.res) : ''} 👥${fmt(c.com)}</small>`;
       r.b.disabled = max < q;
     });
     const rc = G.researchCost(S, d.id);
@@ -277,6 +277,12 @@
     }
   }
 
+  // 1秒に1未満なら「〇秒に1」と表示
+  function perSec(r) {
+    if (r <= 0) return '毎秒 +0';
+    if (r < 1) return `${fmt(Math.round(1 / r))}秒に+1`;
+    return `毎秒 +${fmt(Math.floor(r))}`;
+  }
   function floatText(e, text) {
     const f = el('div', 'float', text);
     const x = e.clientX || window.innerWidth / 2, y = e.clientY || 200;
