@@ -102,7 +102,7 @@
     // 生産者
     refs.rows = [];
     m.appendChild(el('div', 'section-title', '▼ 生産の階層（上の段が下の段を生む）'));
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < G.TIERS; k++) {
       const t = d.tiers[k];
       const row = el('div', 'row');
       row.innerHTML = `<div class="ic">${t[1]}</div><div class="info"><div class="nm">${t[0]}</div><div class="own"></div><div class="sub"></div></div>`;
@@ -180,7 +180,7 @@
       <div class="sub" style="font-size:12px;color:#6b6152;line-height:1.6">
       引き継ぐ：🧪研究所Lv・📢宣伝塔Lv・計画ポイントと永久強化<br>
       なくなる：資源・生産者・同志・階級・勲章・任務<br>
-      もらえるポイント：階級×2＋★×3＋キャベツ累計の桁数</div>
+      もらえるポイント：今持っている資源（キャベツ・鋼材・砲弾・燃料）が多いほど増える</div>
       <div class="mrow"><div class="pt" data-r="gain"></div></div>`;
     const go = el('button', 'claim', '次の計画へ');
     go.onclick = confirmPlan;
@@ -228,7 +228,6 @@
       refs.pts.textContent = S.plan.pts;
       const g = G.planGain(S);
       refs.gain.textContent = `今やり直すと +${g} ポイント`;
-      refs.go.disabled = g <= 0;
       refs.ups.forEach(r => {
         const lv = G.upLv(S, r.u.id), max = lv >= r.u.max, c = G.upCost(S, r.u.id);
         r.nm.textContent = `${r.u.name}　Lv${lv}`;
@@ -270,7 +269,7 @@
     refs.research.b.disabled = st.res < rc;
     if (refs.tower) {
       const tc = G.towerCost(S);
-      refs.tower.sub.textContent = `Lv${S.tower}：同志が増える速さ×1.6`;
+      refs.tower.sub.textContent = `Lv${S.tower}：同志 毎秒 基本${fmt(Math.pow(1 + S.tower, 2))}人`;
       refs.tower.b.innerHTML = `建て増す<small>🥬${fmt(tc)}</small>`;
       refs.tower.b.disabled = S.ind.agri.res < tc;
     }
@@ -306,7 +305,7 @@
     if (!rep || rep.sec < 60) return;
     const li = rep.gains.filter(g => g.n >= 1).map(g => `<li><span>${g.icon} ${g.name}</span><b>+${fmt(g.n)}</b></li>`).join('');
     modal(`<div class="big">📻</div><h2>不在中の報告</h2><p>指導者が不在の${hms(rep.sec)}、同志たちは一睡もせず働きました。</p>` +
-      (rep.capped ? `<p style="font-size:12px;color:#8b0d1f">※生産は最大${rep.cap / 3600}時間分までです</p>` : '') + `<ul>${li}</ul>`);
+      `<ul>${li}</ul>`);
     radio(`偉大なる指導者のお戻りです！不在の${hms(rep.sec)}も生産は止まりませんでした！`);
   }
 
@@ -323,13 +322,19 @@
   });
 
   // ---------- ループ ----------
+  // 数値は1秒ごとにまとめて増える
   let lastT = Date.now();
   function loop() {
-    const now = Date.now(), dt = (now - lastT) / 1000;
-    lastT = now;
-    if (dt > 5) { S.last = now - dt * 1000; showOffline(G.offline(S, now)); }
-    else { G.tick(S, dt); S.last = now; }
+    const now = Date.now(), n = Math.floor((now - lastT) / 1000);
+    if (n < 1) return;
+    if (n > 5) { S.last = lastT; showOffline(G.offline(S, now)); lastT = now; update(); return; }
+    for (let i = 0; i < n; i++) { const lucky = G.second(S); if (lucky) luckyFlash(lucky); }
+    lastT += n * 1000; S.last = lastT;
     update();
+  }
+  function luckyFlash(m) {
+    const f = el('div', 'lucky', `🍀 幸運！ 生産×${m}`);
+    document.body.appendChild(f); setTimeout(() => f.remove(), 1200);
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) save();
@@ -341,7 +346,7 @@
   showOffline(G.offline(S, Date.now()));
   lastT = Date.now();
   renderTabs(); renderMain();
-  setInterval(loop, 200);
+  setInterval(loop, 100);
   setInterval(save, 3000);
   setTimeout(nextRadio, 300);
   if (S.speeches === 0 && S.rank === 0) radio('ようこそ、新たなる同志よ。キャベツを増やし、同志を増やし、国家を増やせ！');
