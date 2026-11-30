@@ -8,9 +8,9 @@
   const RATE = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; // どの段も1体あたり最低毎秒1
   const PLAN_LEN = 5 * 86400 * 1000; // 1回の計画は最大5日
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
-  const COST_PREV = [10, 40, 160, 640, 2560, 10240, 40960, 163840, 655360, 2621440];
+  const COST_PREV = [10, 50, 200, 1000, 5000, 2e4, 1e5, 5e5, 2e6, 1e7];
   // どの施設にも大元の資源（キャベツ・鋼材など）が要る
-  const COST_RES = [0, 1e3, 1e6, 1e10, 1e15, 1e21, 1e28, 1e38, 1e46, 1e53];
+  const COST_RES = [0, 1e3, 1e6, 1e10, 1e15, 1e20, 1e25, 1e30, 1e40, 1e50];
   // 同志は産業ごとに一律（どの段でも同じ人数）
 
   const INDUSTRIES = [
@@ -77,16 +77,16 @@
   const PLAN_UPS = [
     { id: 'harvest', icon: '🌾', name: '豊作指令', desc: lv => `全資源の生産 +${lv * 50}%`, max: 999 },
     { id: 'mobilize', icon: '👥', name: '国民総動員', desc: lv => `同志の増える速さ +${lv * 50}%`, max: 999 },
-    { id: 'thrift', icon: '✂️', name: '計画経済', desc: lv => `購入コスト −${Math.round((1 - thriftMult(lv)) * 100)}%（同志は除く）`, max: 30 },
+    { id: 'thrift', icon: '✂️', name: '計画経済', desc: lv => `購入コスト −${Math.round((1 - thriftMult(lv)) * 100)}%（同志は除く）`, max: 18 },
     { id: 'luckP', icon: '🍀', name: '幸運の確率', desc: lv => `毎秒 ${luckP(lv)}% で幸運が起きる`, max: 45 },
     { id: 'luckM', icon: '💥', name: '幸運の倍率', desc: lv => `幸運のとき生産 ×${luckM(lv)}`, max: 999 },
     { id: 'oratory', icon: '📣', name: '熱弁', desc: lv => `演説・手作業の量 ×${Math.pow(2, lv)}`, max: 30 },
   ];
-  function thriftMult(lv) { return Math.pow(0.9, lv); }
+  function thriftMult(lv) { return Math.max(0.1, 1 - 0.05 * lv); } // 1Lvごとに−5%
   function luckP(lv) { return lv * 2; }          // %
   function luckM(lv) { return 2 + lv; }           // 倍
   function upLv(s, id) { return (s.plan && s.plan.up[id]) || 0; }
-  function upCost(s, id) { return Math.ceil(2 * Math.pow(1.39, upLv(s, id))); }
+  function upCost(s, id) { return Math.pow(2, upLv(s, id)); } // 1, 2, 4, 8, 16…
   function buyUp(s, id) {
     const u = PLAN_UPS.find(x => x.id === id), c = upCost(s, id);
     if (!u || upLv(s, id) >= u.max || s.plan.pts < c) return false;
@@ -97,7 +97,7 @@
   function planGain(s) {
     let sum = 0;
     INDUSTRIES.forEach((d, i) => { const e = Math.log10(1 + Math.max(0, s.ind[d.id].res) * PT_WEIGHT[i]) - 14; if (e > 0) sum += e; });
-    return Math.floor(sum);
+    return Math.floor(sum / 2);
   }
   function planEnd(s) { return s.planStart + PLAN_LEN; }
   // now まで進める。期限を過ぎたら自動で次の計画へ（何回でも）
@@ -153,12 +153,12 @@
 
   // ---- 倍率・レート ----
   function unlocked(s, id) { return s.rank >= IND[id].unlockRank; }
-  function mult(s, id) { return Math.pow(2, s.ind[id].research) * (1 + 0.1 * s.medals) * (1 + 0.25 * s.rank) * (1 + 0.5 * upLv(s, 'harvest')); }
+  function mult(s, id) { return (1 + s.ind[id].research) * (1 + 0.1 * s.medals) * (1 + 0.25 * s.rank) * (1 + 0.5 * upLv(s, 'harvest')); }
   function comradeRate(s) { return Math.pow(1 + s.tower, 2) * (1 + 0.1 * s.medals) * (1 + 0.5 * s.rank) * (1 + 0.5 * upLv(s, 'mobilize')); }
   // tier の生成物の毎秒増加量（tier=-1 は資源）
   function rateOf(s, id, tier) {
     const u = s.ind[id].units;
-    return (u[tier + 1] || 0) * RATE[tier + 1] * (tier === -1 ? mult(s, id) : 1);
+    return (u[tier + 1] || 0) * RATE[tier + 1] * (tier === -1 ? mult(s, id) : 1 + s.ind[id].research);
   }
   // 幸運：毎秒の抽選
   function luckChance(s) { return luckP(upLv(s, 'luckP')) / 100; }
@@ -176,7 +176,8 @@
       if (!unlocked(s, d.id)) return;
       const m = mult(s, d.id), st = s.ind[d.id], u = st.units;
       if (!st.cr) st.cr = new Array(TIERS + 1).fill(0);
-      const add = u.map((n, k) => n * RATE[k] * (k === 0 ? m : 1) * dt * f); // add[k] → 1つ下の段へ
+      const r = 1 + st.research; // 研究所は全段に効く（Lv×100%）
+      const add = u.map((n, k) => n * RATE[k] * (k === 0 ? m : r) * dt * f); // add[k] → 1つ下の段へ
       addInt(st, 'res', st.cr, TIERS, add[0]);
       for (let k = 1; k < TIERS; k++) addInt(u, k - 1, st.cr, k - 1, add[k]);
     });
@@ -249,13 +250,13 @@
     st.units[tier] += qty; st.bought[tier] += qty;
     return qty;
   }
-  function towerCost(s) { return Math.ceil(1000 * Math.pow(6, s.tower) * thriftMult(upLv(s, 'thrift'))); }
+  function towerCost(s) { return Math.ceil(1000 * Math.pow(10, s.tower) * thriftMult(upLv(s, 'thrift'))); }
   function buyTower(s) {
     const c = towerCost(s);
     if (s.ind.agri.res < c) return false;
     s.ind.agri.res -= c; s.tower++; return true;
   }
-  function researchCost(s, id) { return Math.ceil(1e4 * Math.pow(100, s.ind[id].research) * thriftMult(upLv(s, 'thrift'))); }
+  function researchCost(s, id) { return Math.ceil(1e6 * Math.pow(1e3, s.ind[id].research) * thriftMult(upLv(s, 'thrift'))); }
   function buyResearch(s, id) {
     const c = researchCost(s, id), st = s.ind[id];
     if (!unlocked(s, id) || st.res < c) return false;

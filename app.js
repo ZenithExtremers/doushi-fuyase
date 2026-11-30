@@ -161,7 +161,7 @@
     c1.innerHTML = `<div class="urow"><div class="ui">🧪</div><div class="ut"><b>${d.name}研究所</b><p data-r="rs"></p></div><button class="ubtn" data-r="rb"></button></div>`;
     m.appendChild(c1);
     refs.research = { sub: c1.querySelector('[data-r=rs]'), b: c1.querySelector('[data-r=rb]') };
-    refs.research.b.onclick = () => { if (G.buyResearch(S, d.id)) { Sound.play('upgrade'); radio(`${d.name}研究所が画期的な発見！${d.resName}の生産が2倍になりました！`); update(); } };
+    refs.research.b.onclick = () => { if (G.buyResearch(S, d.id)) { Sound.play('upgrade'); radio(`${d.name}研究所が画期的な発見！${d.name}の全生産が${1 + S.ind[d.id].research}倍になりました！`); update(); } };
     const c2 = el('div', 'card');
     c2.innerHTML = `<div class="urow"><div class="ui">📢</div><div class="ut"><b>宣伝塔</b><p data-r="ts"></p></div><button class="ubtn" data-r="tb"></button></div><p>宣伝塔はキャベツで建てます。同志が毎秒増える量が上がります。</p>`;
     m.appendChild(c2);
@@ -271,7 +271,7 @@
     });
     if (refs.research) {
       const rc = G.researchCost(S, d.id);
-      refs.research.sub.textContent = `Lv${st.research}：${d.resName}の生産×${fmt(Math.pow(2, st.research))} → 次は×${fmt(Math.pow(2, st.research + 1))}`;
+      refs.research.sub.textContent = `Lv${st.research}：${d.name}の全段の生産×${1 + st.research} → 次は×${2 + st.research}`;
       refs.research.b.innerHTML = `研究する<small>${d.resIcon}${fmt(rc)}</small>`;
       refs.research.b.disabled = st.res < rc;
     }
