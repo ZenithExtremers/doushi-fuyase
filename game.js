@@ -5,12 +5,12 @@
   const RANKS = ['同志', '班長', '委員', '大臣', '偉大なる指導者'];
   const TIERS = 10;
   // 1体あたり毎秒、1つ下の段を生む量
-  const RATE = [0.125, 0.0625, 0.04, 0.025, 0.02, 0.0125, 0.01, 0.0075, 0.005, 0.0025];
+  const RATE = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]; // どの段も1体あたり最低毎秒1
   const PLAN_LEN = 5 * 86400 * 1000; // 1回の計画は最大5日
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
-  const COST_PREV = [10, 50, 100, 150, 200, 300, 500, 1000, 2000, 10000];
+  const COST_PREV = [10, 40, 160, 640, 2560, 10240, 40960, 163840, 655360, 2621440];
   // どの施設にも大元の資源（キャベツ・鋼材など）が要る
-  const COST_RES = [0, 1e3, 1e6, 1e9, 1e12, 1e15, 1e18, 1e22, 1e26, 1e30];
+  const COST_RES = [0, 1e3, 1e6, 1e10, 1e15, 1e21, 1e28, 1e38, 1e46, 1e53];
   // 同志は産業ごとに一律（どの段でも同じ人数）
 
   const INDUSTRIES = [
@@ -86,7 +86,7 @@
   function luckP(lv) { return lv * 2; }          // %
   function luckM(lv) { return 2 + lv; }           // 倍
   function upLv(s, id) { return (s.plan && s.plan.up[id]) || 0; }
-  function upCost(s, id) { return Math.ceil(2 * Math.pow(1.5, upLv(s, id))); }
+  function upCost(s, id) { return Math.ceil(2 * Math.pow(1.39, upLv(s, id))); }
   function buyUp(s, id) {
     const u = PLAN_UPS.find(x => x.id === id), c = upCost(s, id);
     if (!u || upLv(s, id) >= u.max || s.plan.pts < c) return false;
