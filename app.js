@@ -8,7 +8,7 @@
   // ---------- 保存 ----------
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
-  if (!S || S.v !== 1) S = G.newState(Date.now());
+  if (!S || !S.ind || !(S.v >= 1)) S = G.newState(Date.now());
   G.migrate(S);
   function save() { S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
@@ -177,6 +177,7 @@
     m.appendChild(el('div', 'section-title', '▼ 次の五カ年計画へ'));
     const box = el('div', 'mission');
     box.innerHTML = `<div class="mt">国家をまっさらにして、計画をやり直す</div>
+      <div class="sub" style="font-size:13px;color:#8b0d1f;font-weight:700;margin-bottom:6px">期限まで 残り<span data-r="left"></span>（期限が来ると自動で次の計画へ）</div>
       <div class="sub" style="font-size:12px;color:#6b6152;line-height:1.6">
       引き継ぐ：🧪研究所Lv・📢宣伝塔Lv・計画ポイントと永久強化<br>
       なくなる：資源・生産者・同志・階級・勲章・任務<br>
@@ -185,7 +186,7 @@
     const go = el('button', 'claim', '次の計画へ');
     go.onclick = confirmPlan;
     box.querySelector('.mrow').appendChild(go); m.appendChild(box);
-    refs.gain = box.querySelector('[data-r=gain]'); refs.go = go;
+    refs.gain = box.querySelector('[data-r=gain]'); refs.go = go; refs.left = box.querySelector('[data-r=left]');
 
     m.appendChild(el('div', 'section-title', '▼ 永久強化（やり直しても消えない）'));
     refs.ups = [];
@@ -219,7 +220,7 @@
   // ---------- 数字の更新 ----------
   function update() {
     $('rank').textContent = G.rankName(S);
-    $('rankLabel').textContent = S.plan.n > 1 ? `第${S.plan.n}次計画・階級` : '階級';
+    $('rankLabel').textContent = `第${S.plan.n}次計画 残り${left(G.planEnd(S) - Date.now())}`;
     $('com').textContent = fmt(S.comrades);
     $('comRate').textContent = fmt(G.comradeRate(S));
     const dot = $('mdot'); if (dot) dot.hidden = !claimable();
@@ -228,6 +229,7 @@
       refs.pts.textContent = S.plan.pts;
       const g = G.planGain(S);
       refs.gain.textContent = `今やり直すと +${g} ポイント`;
+      refs.left.textContent = left(G.planEnd(S) - Date.now());
       refs.ups.forEach(r => {
         const lv = G.upLv(S, r.u.id), max = lv >= r.u.max, c = G.upCost(S, r.u.id);
         r.nm.textContent = `${r.u.name}　Lv${lv}`;
@@ -301,6 +303,24 @@
     renderTabs(); renderMain();
   }
   function hms(sec) { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return (h ? h + '時間' : '') + m + '分'; }
+  function left(ms) {
+    const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+    return d ? `${d}日${h}時間` : h ? `${h}時間${m % 60}分` : `${m % 60}分`;
+  }
+  // 不在中の生産＋期限による自動の計画切り替え
+  function catchUp(now) {
+    const r = G.advance(S, now);
+    const changed = r.plans.length > 0;
+    S = r.s;
+    if (changed) {
+      const total = r.plans.reduce((a, p) => a + p.gain, 0);
+      const li = r.plans.map(p => `<li><span>第${p.from}次計画 終了</span><b>+${p.gain}pt</b></li>`).join('');
+      modal(`<div class="big">📅</div><h2>計画の期限</h2><p>五カ年計画の期限が来たため、自動で<b>第${S.plan.n}次五カ年計画</b>が始まりました。</p><ul>${li}</ul><p>計画ポイント 合計 +${total}</p>`);
+      radio(`第${S.plan.n}次五カ年計画が始まりました！前の計画はすべて予定どおり達成されたことになりました！`);
+      save(); renderTabs(); renderMain();
+    } else showOffline(r.rep);
+    lastT = now; update();
+  }
   function showOffline(rep) {
     if (!rep || rep.sec < 60) return;
     const li = rep.gains.filter(g => g.n >= 1).map(g => `<li><span>${g.icon} ${g.name}</span><b>+${fmt(g.n)}</b></li>`).join('');
@@ -327,7 +347,7 @@
   function loop() {
     const now = Date.now(), n = Math.floor((now - lastT) / 1000);
     if (n < 1) return;
-    if (n > 5) { S.last = lastT; showOffline(G.offline(S, now)); lastT = now; update(); return; }
+    if (n > 5 || now >= G.planEnd(S)) { S.last = lastT; catchUp(now); return; }
     for (let i = 0; i < n; i++) { const lucky = G.second(S); if (lucky) luckyFlash(lucky); }
     lastT += n * 1000; S.last = lastT;
     update();
@@ -338,12 +358,12 @@
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) save();
-    else { const now = Date.now(); showOffline(G.offline(S, now)); lastT = now; update(); }
+    else catchUp(Date.now());
   });
   window.addEventListener('pagehide', save);
 
   // 起動
-  showOffline(G.offline(S, Date.now()));
+  catchUp(Date.now());
   lastT = Date.now();
   renderTabs(); renderMain();
   setInterval(loop, 100);

@@ -5,7 +5,8 @@
   const RANKS = ['同志', '班長', '委員', '大臣', '偉大なる指導者'];
   const TIERS = 10;
   // 1体あたり毎秒、1つ下の段を生む量
-  const RATE = [1, 0.5, 0.3, 0.2, 0.15, 0.1, 0.08, 0.06, 0.04, 0.02];
+  const RATE = [0.125, 0.0625, 0.04, 0.025, 0.02, 0.0125, 0.01, 0.0075, 0.005, 0.0025];
+  const PLAN_LEN = 5 * 86400 * 1000; // 1回の計画は最大5日
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
   const COST_PREV = [10, 20, 30, 50, 80, 150, 400, 1500, 5000, 20000];
   // 同志は産業ごとに一律（どの段でも同じ人数）
@@ -30,17 +31,17 @@
 
   // 昇進までの任務（各ランク3つ）
   const RANK_MISSIONS = [
-    [{ t: 'units', ind: 'agri', tier: 0, n: 10 }, { t: 'res', ind: 'agri', n: 300 }, { t: 'units', ind: 'agri', tier: 1, n: 3 }],
-    [{ t: 'units', ind: 'agri', tier: 2, n: 3 }, { t: 'tower', n: 4 }, { t: 'units', ind: 'steel', tier: 0, n: 10 }],
-    [{ t: 'units', ind: 'agri', tier: 3, n: 2 }, { t: 'units', ind: 'steel', tier: 2, n: 3 }, { t: 'units', ind: 'arms', tier: 0, n: 10 }],
-    [{ t: 'units', ind: 'agri', tier: 4, n: 1 }, { t: 'units', ind: 'arms', tier: 2, n: 3 }, { t: 'units', ind: 'space', tier: 0, n: 10 }],
+    [{ t: 'units', ind: 'agri', tier: 0, n: 25 }, { t: 'res', ind: 'agri', n: 5000 }, { t: 'units', ind: 'agri', tier: 1, n: 10 }],
+    [{ t: 'units', ind: 'agri', tier: 2, n: 10 }, { t: 'tower', n: 3 }, { t: 'units', ind: 'steel', tier: 0, n: 25 }],
+    [{ t: 'units', ind: 'agri', tier: 3, n: 10 }, { t: 'units', ind: 'steel', tier: 2, n: 10 }, { t: 'units', ind: 'arms', tier: 0, n: 25 }],
+    [{ t: 'units', ind: 'agri', tier: 4, n: 10 }, { t: 'units', ind: 'arms', tier: 2, n: 10 }, { t: 'units', ind: 'space', tier: 0, n: 25 }],
   ];
 
   function newState(now) {
     const ind = {};
     INDUSTRIES.forEach(d => { ind[d.id] = { res: d.id === 'agri' ? 10 : 0, units: zeros(), bought: zeros(), research: 0 }; });
     const s = { v: 2, comrades: 5, tower: 0, rank: 0, stars: 0, medals: 0, speeches: 0, series: 0,
-      plan: { n: 1, pts: 0, up: {} }, ind, missions: [], last: now || Date.now(), created: now || Date.now() };
+      plan: { n: 1, pts: 0, up: {} }, planStart: now || Date.now(), ind, missions: [], last: now || Date.now(), created: now || Date.now() };
     s.missions = makeMissions(s);
     return s;
   }
@@ -50,6 +51,7 @@
   function migrate(s) {
     if (!s.plan) s.plan = { n: 1, pts: 0, up: {} };
     if (!s.plan.up) s.plan.up = {};
+    if (!s.planStart) s.planStart = Date.now();
     // なくなった強化はポイントを返す
     ['ration', 'sleepless'].forEach(id => {
       const lv = s.plan.up[id] || 0;
@@ -80,7 +82,7 @@
   function luckP(lv) { return lv * 2; }          // %
   function luckM(lv) { return 2 + lv; }           // 倍
   function upLv(s, id) { return (s.plan && s.plan.up[id]) || 0; }
-  function upCost(s, id) { return Math.ceil(2 * Math.pow(1.5, upLv(s, id))); }
+  function upCost(s, id) { return Math.ceil(2 * Math.pow(1.33, upLv(s, id))); }
   function buyUp(s, id) {
     const u = PLAN_UPS.find(x => x.id === id), c = upCost(s, id);
     if (!u || upLv(s, id) >= u.max || s.plan.pts < c) return false;
@@ -91,7 +93,23 @@
   function planGain(s) {
     let sum = 0;
     INDUSTRIES.forEach((d, i) => { const e = Math.log10(1 + Math.max(0, s.ind[d.id].res) * PT_WEIGHT[i]) - 14; if (e > 0) sum += e; });
-    return Math.floor(sum / 2);
+    return Math.floor(sum);
+  }
+  function planEnd(s) { return s.planStart + PLAN_LEN; }
+  // now まで進める。期限を過ぎたら自動で次の計画へ（何回でも）
+  function advance(s, now) {
+    const plans = [];
+    let sec = 0;
+    while (now >= planEnd(s)) {
+      const end = planEnd(s);
+      tick(s, Math.max(0, (end - s.last) / 1000)); sec += Math.max(0, (end - s.last) / 1000);
+      s.last = end;
+      const gain = planGain(s), from = s.plan.n;
+      s = newPlan(s, end);
+      plans.push({ from, to: s.plan.n, gain });
+    }
+    const rep = offline(s, now);
+    return { s, plans, rep };
   }
   function newPlan(s, now) {
     const gain = planGain(s);
@@ -280,7 +298,7 @@
   }
 
   const api = { RANKS, TIERS, INDUSTRIES, IND, PLAN_UPS, migrate, upLv, upCost, buyUp, planGain, newPlan,
-    luckChance, luckMult, newState, second, tick, offline, unlocked, mult, comradeRate, rateOf,
+    luckChance, luckMult, PLAN_LEN, planEnd, advance, newState, second, tick, offline, unlocked, mult, comradeRate, rateOf,
     cost, maxAffordable, buy, towerCost, buyTower, researchCost, buyResearch, speech, harvest,
     progress, missionText, canClaim, claim, rankName, fmt, makeMissions };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.G = api;
