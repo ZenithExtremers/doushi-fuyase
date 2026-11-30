@@ -32,11 +32,51 @@
   function newState(now) {
     const ind = {};
     INDUSTRIES.forEach(d => { ind[d.id] = { res: d.id === 'agri' ? 10 : 0, units: [0, 0, 0, 0, 0], bought: [0, 0, 0, 0, 0], research: 0 }; });
-    const s = { v: 1, comrades: 5, tower: 0, rank: 0, stars: 0, medals: 0, speeches: 0, series: 0,
-      ind, missions: [], last: now || Date.now(), created: now || Date.now() };
+    const s = { v: 1, comrades: 5, tower: 0, rank: 0, stars: 0, medals: 0, speeches: 0, series: 0, earned: 0,
+      plan: { n: 1, pts: 0, up: {} }, ind, missions: [], last: now || Date.now(), created: now || Date.now() };
     s.missions = makeMissions(s);
     return s;
   }
+  // 古いセーブを今の形にそろえる
+  function migrate(s) {
+    if (!s.plan) s.plan = { n: 1, pts: 0, up: {} };
+    if (!s.plan.up) s.plan.up = {};
+    if (s.earned == null) s.earned = 0;
+    return s;
+  }
+
+  // ---- 五カ年計画（強くてニューゲーム） ----
+  const PLAN_UPS = [
+    { id: 'harvest', icon: '🌾', name: '豊作指令', desc: lv => `全資源の生産 +${lv * 50}%`, max: 99 },
+    { id: 'mobilize', icon: '👥', name: '国民総動員', desc: lv => `同志の増える速さ +${lv * 50}%`, max: 99 },
+    { id: 'oratory', icon: '📣', name: '熱弁', desc: lv => `演説・手作業の量 ×${Math.pow(2, lv)}`, max: 20 },
+    { id: 'ration', icon: '📦', name: '初期配給', desc: lv => `開始時の同志とキャベツ ×${Math.pow(10, lv)}`, max: 10 },
+    { id: 'sleepless', icon: '🌙', name: '不眠不休', desc: lv => `放置の上限 ${8 + lv * 2}時間`, max: 8 },
+  ];
+  function upLv(s, id) { return (s.plan && s.plan.up[id]) || 0; }
+  function upCost(s, id) { return upLv(s, id) + 1; }
+  function buyUp(s, id) {
+    const u = PLAN_UPS.find(x => x.id === id), c = upCost(s, id);
+    if (!u || upLv(s, id) >= u.max || s.plan.pts < c) return false;
+    s.plan.pts -= c; s.plan.up[id] = upLv(s, id) + 1; return true;
+  }
+  // 今やり直すともらえる計画ポイント
+  function planGain(s) {
+    return s.rank * 2 + s.stars * 3 + Math.max(0, Math.floor(Math.log10(1 + s.earned)) - 3);
+  }
+  // 新しい計画を始めた状態を返す
+  function newPlan(s, now) {
+    const gain = planGain(s);
+    const n = newState(now);
+    n.plan = { n: s.plan.n + 1, pts: s.plan.pts + gain, up: Object.assign({}, s.plan.up) };
+    n.tower = s.tower;
+    INDUSTRIES.forEach(d => { n.ind[d.id].research = s.ind[d.id].research; });
+    const r = Math.pow(10, upLv(n, 'ration'));
+    n.comrades *= r; n.ind.agri.res *= r;
+    n.speeches = s.speeches;
+    return n;
+  }
+  function maxOffline(s) { return (8 + 2 * upLv(s, 'sleepless')) * 3600; }
 
   // ---- 乱数（終わりなき任務用） ----
   function rng(seed) {
@@ -68,8 +108,8 @@
 
   // ---- 倍率・レート ----
   function unlocked(s, id) { return s.rank >= IND[id].unlockRank; }
-  function mult(s, id) { return Math.pow(2, s.ind[id].research) * (1 + 0.1 * s.medals) * (1 + 0.25 * s.rank); }
-  function comradeRate(s) { return Math.pow(1.6, s.tower) * (1 + 0.1 * s.medals) * (1 + 0.5 * s.rank); }
+  function mult(s, id) { return Math.pow(2, s.ind[id].research) * (1 + 0.1 * s.medals) * (1 + 0.25 * s.rank) * (1 + 0.5 * upLv(s, 'harvest')); }
+  function comradeRate(s) { return Math.pow(1.6, s.tower) * (1 + 0.1 * s.medals) * (1 + 0.5 * s.rank) * (1 + 0.5 * upLv(s, 'mobilize')); }
   // tier の生成物の毎秒増加量（tier=-1 は資源）
   function rateOf(s, id, tier) {
     const u = s.ind[id].units;
@@ -83,6 +123,7 @@
       const m = mult(s, d.id), u = s.ind[d.id].units, st = s.ind[d.id];
       const add = u.map((n, k) => n * RATE[k] * (k === 0 ? m : 1) * dt); // add[k] → 1つ下の段へ（倍率は資源にだけ効く）
       st.res += add[0];
+      if (d.id === 'agri') s.earned += add[0];
       for (let k = 1; k < 5; k++) u[k - 1] += add[k];
     });
   }
@@ -99,8 +140,8 @@
     let sec = (now - s.last) / 1000;
     s.last = now;
     if (!(sec > 5)) return null;
-    const capped = sec > MAX_OFFLINE;
-    sec = Math.min(sec, MAX_OFFLINE);
+    const cap = maxOffline(s), capped = sec > cap;
+    sec = Math.min(sec, cap);
     const before = snapshot(s);
     tick(s, sec);
     const after = snapshot(s);
@@ -114,7 +155,7 @@
         if (g >= 1) gains.push({ icon: t[1], name: t[0], n: g });
       });
     });
-    return { sec, capped, gains };
+    return { sec, capped, cap, gains };
   }
   function snapshot(s) {
     const o = { comrades: s.comrades };
@@ -157,12 +198,12 @@
 
   // ---- 手動 ----
   function speech(s) {
-    const g = Math.max(1, comradeRate(s) * 2);
+    const g = Math.max(1, comradeRate(s) * 2) * Math.pow(2, upLv(s, 'oratory'));
     s.comrades += g; s.speeches++; return g;
   }
   function harvest(s, id) {
-    const g = Math.max(1 + s.rank, rateOf(s, id, -1) * 0.5);
-    s.ind[id].res += g; return g;
+    const g = Math.max(1 + s.rank, rateOf(s, id, -1) * 0.5) * Math.pow(2, upLv(s, 'oratory'));
+    s.ind[id].res += g; if (id === 'agri') s.earned += g; return g;
   }
 
   // ---- 任務 ----
@@ -208,7 +249,7 @@
     return String(Math.floor(n));
   }
 
-  const api = { RANKS, INDUSTRIES, IND, MAX_OFFLINE, newState, tick, offline, unlocked, mult, comradeRate, rateOf,
+  const api = { PLAN_UPS, migrate, upLv, upCost, buyUp, planGain, newPlan, maxOffline, RANKS, INDUSTRIES, IND, MAX_OFFLINE, newState, tick, offline, unlocked, mult, comradeRate, rateOf,
     cost, maxAffordable, buy, towerCost, buyTower, researchCost, buyResearch, speech, harvest,
     progress, missionText, canClaim, claim, rankName, fmt, makeMissions };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.G = api;

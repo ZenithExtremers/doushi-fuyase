@@ -9,6 +9,7 @@
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
   if (!S || S.v !== 1) S = G.newState(Date.now());
+  G.migrate(S);
   function save() { S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
   let tab = 'agri';
@@ -62,6 +63,7 @@
     nav.innerHTML = '';
     const items = G.INDUSTRIES.map(d => ({ id: d.id, label: (G.unlocked(S, d.id) ? d.resIcon + ' ' : '🔒 ') + d.name, locked: !G.unlocked(S, d.id) }));
     items.push({ id: 'mission', label: '📜 任務' });
+    items.push({ id: 'plan', label: '📅 計画' });
     items.forEach(it => {
       const b = document.createElement('button');
       b.textContent = it.label;
@@ -80,8 +82,9 @@
   function renderMain() {
     const m = $('main');
     m.innerHTML = ''; refs = {}; m.scrollTop = 0;
-    $('buybar').classList.toggle('hidden', tab === 'mission');
+    $('buybar').classList.toggle('hidden', tab === 'mission' || tab === 'plan');
     if (tab === 'mission') return renderMissions(m);
+    if (tab === 'plan') return renderPlan(m);
     const d = G.IND[tab];
     if (!G.unlocked(S, d.id)) {
       m.appendChild(el('div', 'locked-box', `<div class="big">🔒</div><p><b>${d.name}産業</b>は封鎖中です。</p><p>階級「${G.RANKS[d.unlockRank]}」に昇進すると開放されます。</p>`));
@@ -165,12 +168,76 @@
     update();
   }
 
+  function renderPlan(m) {
+    const head = el('div', 'mhead');
+    head.innerHTML = `<div class="from">現在</div><div class="to">第${S.plan.n}次五カ年計画</div><div class="from" style="margin-top:6px">計画ポイント <b data-r="pts" style="font-size:20px;color:#fff"></b></div>`;
+    m.appendChild(head);
+    refs.pts = head.querySelector('[data-r=pts]');
+
+    m.appendChild(el('div', 'section-title', '▼ 次の五カ年計画へ'));
+    const box = el('div', 'mission');
+    box.innerHTML = `<div class="mt">国家をまっさらにして、計画をやり直す</div>
+      <div class="sub" style="font-size:12px;color:#6b6152;line-height:1.6">
+      引き継ぐ：🧪研究所Lv・📢宣伝塔Lv・計画ポイントと永久強化<br>
+      なくなる：資源・生産者・同志・階級・勲章・任務<br>
+      もらえるポイント：階級×2＋★×3＋キャベツ累計の桁数</div>
+      <div class="mrow"><div class="pt" data-r="gain"></div></div>`;
+    const go = el('button', 'claim', '次の計画へ');
+    go.onclick = confirmPlan;
+    box.querySelector('.mrow').appendChild(go); m.appendChild(box);
+    refs.gain = box.querySelector('[data-r=gain]'); refs.go = go;
+
+    m.appendChild(el('div', 'section-title', '▼ 永久強化（やり直しても消えない）'));
+    refs.ups = [];
+    G.PLAN_UPS.forEach(u => {
+      const row = el('div', 'row special');
+      row.innerHTML = `<div class="ic">${u.icon}</div><div class="info"><div class="nm"></div><div class="sub"></div></div>`;
+      const b = el('button', 'buy');
+      b.onclick = () => { if (G.buyUp(S, u.id)) { radio(`「${u.name}」が発令されました！全国民が歓喜の涙を流しています！`); save(); update(); } };
+      row.appendChild(b); m.appendChild(row);
+      refs.ups.push({ u, nm: row.querySelector('.nm'), sub: row.querySelector('.sub'), b });
+    });
+    update();
+  }
+  function confirmPlan() {
+    const gain = G.planGain(S);
+    $('modalCard').innerHTML = `<div class="big">📅</div><h2>第${S.plan.n + 1}次五カ年計画</h2>
+      <p>今の国家をまっさらにして、計画ポイントを<b>${gain}</b>受け取ります。</p>
+      <p style="font-size:12px;color:#6b6152">研究所と宣伝塔のLv、永久強化は引き継ぎます。</p>
+      <button class="ok" id="planGo">計画を始める</button>
+      <button class="danger" id="planNo" style="margin-top:12px">やめておく</button>`;
+    $('modal').classList.remove('hidden');
+    $('planNo').onclick = () => $('modal').classList.add('hidden');
+    $('planGo').onclick = () => {
+      S = G.newPlan(S, Date.now()); save();
+      $('modal').classList.add('hidden');
+      radio(`第${S.plan.n}次五カ年計画が始まりました！前の計画は予定を大幅に上回って達成されたことになりました！`);
+      tab = 'plan'; renderTabs(); renderMain();
+    };
+  }
+
   // ---------- 数字の更新 ----------
   function update() {
     $('rank').textContent = G.rankName(S);
+    $('rankLabel').textContent = S.plan.n > 1 ? `第${S.plan.n}次計画・階級` : '階級';
     $('com').textContent = fmt(S.comrades);
     $('comRate').textContent = fmt(G.comradeRate(S));
     const dot = $('mdot'); if (dot) dot.hidden = !claimable();
+    if (tab === 'plan') {
+      if (!refs.ups) return;
+      refs.pts.textContent = S.plan.pts;
+      const g = G.planGain(S);
+      refs.gain.textContent = `今やり直すと +${g} ポイント`;
+      refs.go.disabled = g <= 0;
+      refs.ups.forEach(r => {
+        const lv = G.upLv(S, r.u.id), max = lv >= r.u.max, c = G.upCost(S, r.u.id);
+        r.nm.textContent = `${r.u.name}　Lv${lv}`;
+        r.sub.textContent = max ? r.u.desc(lv) + '（最大）' : `${r.u.desc(lv)} → 次：${r.u.desc(lv + 1)}`;
+        r.b.innerHTML = max ? '最大' : `発令する<small>📅${c}ポイント</small>`;
+        r.b.disabled = max || S.plan.pts < c;
+      });
+      return;
+    }
     if (tab === 'mission') {
       (refs.missions || []).forEach(r => {
         const ms = S.missions[r.i]; const [c, n] = G.progress(S, ms);
@@ -239,7 +306,7 @@
     if (!rep || rep.sec < 60) return;
     const li = rep.gains.filter(g => g.n >= 1).map(g => `<li><span>${g.icon} ${g.name}</span><b>+${fmt(g.n)}</b></li>`).join('');
     modal(`<div class="big">📻</div><h2>不在中の報告</h2><p>指導者が不在の${hms(rep.sec)}、同志たちは一睡もせず働きました。</p>` +
-      (rep.capped ? '<p style="font-size:12px;color:#8b0d1f">※生産は最大8時間分までです</p>' : '') + `<ul>${li}</ul>`);
+      (rep.capped ? `<p style="font-size:12px;color:#8b0d1f">※生産は最大${rep.cap / 3600}時間分までです</p>` : '') + `<ul>${li}</ul>`);
     radio(`偉大なる指導者のお戻りです！不在の${hms(rep.sec)}も生産は止まりませんでした！`);
   }
 
