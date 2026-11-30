@@ -176,7 +176,7 @@
     refs.left = m.querySelector('[data-r=left]');
     const box = el('div', 'card');
     box.innerHTML = `<h3>次の五カ年計画へ</h3>
-      <p>引き継ぐ：🧪研究所Lv・📢宣伝塔Lv・📅計画ポイントと永久強化<br>なくなる：資源・生産者・同志・階級・勲章・任務<br>ポイントは今持っている資源（キャベツ・鋼材・砲弾・燃料）が多いほど増えます。</p>
+      <p>引き継ぐ：🧪研究所Lv・📢宣伝塔Lv・📅計画ポイントと永久強化<br>なくなる：資源・生産者・同志・階級・勲章・任務<br>ポイントは今持っている資源が多いほど増えます。鋼材は2倍・砲弾は3倍・燃料は4倍に数えます。</p>
       <div class="urow" style="margin-top:8px"><div class="ut"><b data-r="gain"></b></div><button class="ubtn" data-r="go">次の計画へ</button></div>`;
     m.appendChild(box);
     refs.gain = box.querySelector('[data-r=gain]');
@@ -219,6 +219,11 @@
       <p>階級：資源 +${S.rank * 25}%／同志 +${S.rank * 50}%</p>
       <p>🎖️ 勲章 ${S.medals}個：全資源 +${S.medals * 10}%</p>
       <p>🍀 幸運：毎秒 ${Math.round(G.luckChance(S) * 100)}% で生産×${G.luckMult(S)}</p>
+      <h3 style="margin-top:12px">産業の効果（持っている量の桁数で上がる）</h3>
+      <p>🔩 鋼材：全資源の生産 +${Math.round((G.steelBonus(S) - 1) * 100)}%（1桁ごとに+1%）</p>
+      <p>💣 砲弾：同志の増える速さ +${Math.round((G.armsBonus(S) - 1) * 100)}%（1桁ごとに+1%）</p>
+      <p>🛢️ 燃料：幸運の確率 +${G.fuelLuck(S)}%（10桁ごとに+1%）</p>
+      <p>📅 五カ年計画のポイントは 農業×1・鉄鋼×2・兵器×3・宇宙開発×4 の重みで数えます</p>
       <p>📣 演説した回数：${S.speeches}回</p>
       <h3 style="margin-top:12px">階級の順番</h3><p>${G.RANKS.join(' → ')}</p>`;
     m.appendChild(c);
@@ -251,7 +256,8 @@
     const d = G.IND[ind], st = S.ind[d.id];
     $('resIcon').textContent = d.resIcon;
     $('resAmt').textContent = fmt(st.res);
-    $('rateInfo').textContent = `${d.resIcon} ${perSec(G.rateOf(S, d.id, -1))}　倍率×${fmt(G.mult(S, d.id))}　👥 ${perSec(G.comradeRate(S))}`;
+    const eff = { steel: `全資源 +${Math.round((G.steelBonus(S) - 1) * 100)}%`, arms: `同志 +${Math.round((G.armsBonus(S) - 1) * 100)}%`, space: `幸運 +${G.fuelLuck(S)}%` }[d.id];
+    $('rateInfo').textContent = `${d.resIcon} ${perSec(G.rateOf(S, d.id, -1))}　倍率×${fmt(G.mult(S, d.id))}　` + (eff ? `効果：${eff}` : `👥 ${perSec(G.comradeRate(S))}`);
     $('modeBtn').textContent = MODES[mode] === 'max' ? '最大' : '×' + MODES[mode];
 
     if (refs.rows) refs.rows.forEach(r => {

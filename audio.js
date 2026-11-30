@@ -8,13 +8,18 @@
 
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
-  function init() {
-    if (ctx) return;
+  function init(offline) {
+    if (ctx && !offline) return;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    ctx = new AC();
+    if (!AC && !offline) return;
+    ctx = offline || new AC();
     master = ctx.createGain(); master.gain.value = on ? 0.9 : 0; master.connect(ctx.destination);
-    bgmGain = ctx.createGain(); bgmGain.gain.value = 0.22; bgmGain.connect(master);
+    bgmGain = ctx.createGain(); bgmGain.gain.value = 0.3; bgmGain.connect(master);
+    // 大聖堂のような残響
+    const rev = ctx.createConvolver(), len = ctx.sampleRate * 3.5, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5); }
+    rev.buffer = ir; const wet = ctx.createGain(); wet.gain.value = 0.45;
+    bgmGain.connect(rev); rev.connect(wet); wet.connect(master);
     seGain = ctx.createGain(); seGain.gain.value = 0.5; seGain.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -60,43 +65,90 @@
     o.connect(g); g.connect(seGain); o.start(t); o.stop(t + dur + 0.02);
   }
 
-  // ---- 行進曲（オリジナル・16小節ループ、2/4拍子） ----
-  const BPM = 116, BEAT = 60 / BPM, SUB = 0.25; // 16分音符単位で進める
-  const C4 = 60, N = { G4: 67, A4: 69, B4: 71, C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81 };
+  // ---- 荘厳な国歌（オリジナル・16小節ループ、4/4拍子） ----
+  const BPM = 66, BEAT = 60 / BPM, SUB = 0.5; // 8分音符単位
+  const N = { C5: 72, D5: 74, E5: 76, F5: 77, G5: 79, A5: 81, B5: 83, C6: 84, D6: 86 };
   const MEL = [
-    ['G4', .75], ['G4', .25], ['C5', 1], ['C5', .75], ['D5', .25], ['E5', 1],
-    ['E5', .75], ['F5', .25], ['G5', .5], ['E5', .5], ['C5', 1.5], [null, .5],
-    ['A4', .75], ['A4', .25], ['D5', 1], ['D5', .75], ['E5', .25], ['F5', 1],
-    ['E5', .5], ['D5', .5], ['C5', .5], ['B4', .5], ['D5', 1.5], [null, .5],
-    ['G5', .75], ['F5', .25], ['E5', .5], ['C5', .5], ['F5', .75], ['E5', .25], ['D5', .5], ['B4', .5],
-    ['E5', .75], ['D5', .25], ['C5', .5], ['A4', .5], ['G4', 1], ['G4', .5], ['B4', .5],
-    ['C5', .75], ['C5', .25], ['E5', .5], ['G5', .5], ['A5', 1], ['G5', .5], ['F5', .5],
-    ['E5', .5], ['G5', .5], ['D5', .5], ['B4', .5], ['C5', 1.5], [null, .5],
+    ['C5', 2], ['E5', 1], ['G5', 1], ['A5', 2], ['G5', 2], ['F5', 1.5], ['E5', .5], ['D5', 1], ['E5', 1], ['C5', 4],
+    ['E5', 2], ['G5', 1], ['C6', 1], ['B5', 2], ['A5', 2], ['G5', 1.5], ['F5', .5], ['E5', 1], ['D5', 1], ['G5', 4],
+    ['A5', 2], ['A5', 1], ['B5', 1], ['C6', 2], ['G5', 2], ['A5', 1.5], ['G5', .5], ['F5', 1], ['E5', 1], ['D5', 4],
+    ['E5', 2], ['G5', 1], ['C6', 1], ['D6', 2], ['B5', 2], ['C6', 1.5], ['B5', .5], ['A5', 1], ['G5', 1], ['C6', 4],
   ];
-  // 小節ごとの和音（根音, 3度, 5度）
-  const CH = { C: [0, 4, 7], Dm: [2, 5, 9], G: [7, 11, 14], Am: [9, 12, 16], F: [5, 9, 12] };
-  const BARS = ['C', 'C', 'C', 'C', 'Dm', 'Dm', 'G', 'G', 'C', 'G', 'Am', 'G', 'C', 'F', 'G', 'C'];
-  // 16分単位のメロディ表
+  // 小節ごとの和音（C=0 からの半音）
+  const CH = { C: [0, 4, 7], F: [5, 9, 12], G: [7, 11, 14], Am: [9, 12, 16], Dm: [2, 5, 9], Em: [4, 7, 11] };
+  const BARS = ['C', 'F', 'G', 'C', 'C', 'Em', 'Dm', 'G', 'F', 'C', 'F', 'G', 'C', 'G', 'F', 'C'];
   const melAt = {};
-  (function () { let pos = 0; MEL.forEach(([n, len]) => { if (n) melAt[Math.round(pos / SUB)] = [N[n], len]; pos += len; }); })();
-  const LOOP = BARS.length * 2 / SUB; // 16小節 × 2拍 ÷ 16分
+  (function () { let pos = 0; MEL.forEach(([n, len]) => { melAt[Math.round(pos / SUB)] = [N[n], len]; pos += len; }); })();
+  const PER_BAR = 4 / SUB, LOOP = BARS.length * PER_BAR;
+
+  // 合唱っぽい「アー」
+  function choir(t, midi, dur, vol) {
+    const g = ctx.createGain(), f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), sum = ctx.createGain();
+    f1.type = 'bandpass'; f1.frequency.value = 700; f1.Q.value = 3;
+    f2.type = 'bandpass'; f2.frequency.value = 1150; f2.Q.value = 4;
+    [-6, 0, 7].forEach(det => {
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = mtof(midi); o.detune.value = det;
+      lfo.frequency.value = 5 + Math.random(); lg.gain.value = 8; lfo.connect(lg); lg.connect(o.detune);
+      o.connect(sum); o.start(t); o.stop(t + dur + 1.2); lfo.start(t); lfo.stop(t + dur + 1.2);
+    });
+    sum.connect(f1); sum.connect(f2); f1.connect(g); f2.connect(g);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.5);
+    g.gain.setValueAtTime(vol, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 1.1);
+    g.connect(bgmGain);
+  }
+  // 弦の低音
+  function strings(t, midi, dur, vol) {
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.value = mtof(midi); o2.frequency.value = mtof(midi) * 1.003;
+    f.type = 'lowpass'; f.frequency.value = 700;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.3);
+    g.gain.setValueAtTime(vol, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.6);
+    o.connect(f); o2.connect(f); f.connect(g); g.connect(bgmGain);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.7); o2.stop(t + dur + 0.7);
+  }
+  // ティンパニ
+  function timpani(t, midi, vol) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(mtof(midi) * 1.5, t); o.frequency.exponentialRampToValueAtTime(mtof(midi), t + 0.08);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    o.connect(g); g.connect(bgmGain); o.start(t); o.stop(t + 1.3);
+    noise(t, 0.08, vol * 0.3, 300, 'lowpass');
+  }
+  // シンバルのふくらみ
+  function swell(t, dur, vol) {
+    const s2 = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s2.buffer = noiseBuf; s2.loop = true; f.type = 'highpass'; f.frequency.value = 5000;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 1.5);
+    s2.connect(f); f.connect(g); g.connect(bgmGain); s2.start(t); s2.stop(t + dur + 1.6);
+  }
 
   function schedule() {
-    while (nextT < ctx.currentTime + 0.15) {
+    while (nextT < ctx.currentTime + 0.2) {
       const i = step % LOOP, t = nextT;
-      const bar = Math.floor(i / 8), inBar = i % 8;
+      const bar = Math.floor(i / PER_BAR), inBar = i % PER_BAR;
       const ch = CH[BARS[bar]];
-      if (melAt[i]) brass(t, melAt[i][0], melAt[i][1] * BEAT * 0.95, 0.16, bgmGain);
-      // ブンチャッ（ベース＋裏拍の和音）
-      if (inBar === 0) tuba(t, 36 + ch[0], BEAT * 0.6, 0.35);
-      if (inBar === 4) tuba(t, 36 + ch[2] - (ch[2] >= 12 ? 12 : 0), BEAT * 0.6, 0.3);
-      if (inBar === 2 || inBar === 6) ch.forEach(c => brass(t, C4 + c, BEAT * 0.3, 0.035, bgmGain));
-      // 小太鼓
-      if ([0, 2, 3, 4, 6].includes(inBar)) noise(t, 0.08, inBar === 0 || inBar === 4 ? 0.22 : 0.1, 1800);
-      if (bar % 4 === 3 && inBar >= 4) noise(t, 0.06, 0.12, 2000);
-      // 大太鼓・シンバル
-      if (inBar === 0) kick(t, 0.5);
-      if (inBar === 0 && bar % 4 === 0) noise(t, 0.6, 0.06, 7000, 'highpass');
+      const half = bar >= 8; // 後半はさらに厚く
+      if (melAt[i]) {
+        const [m, len] = melAt[i], d = len * BEAT * 0.97;
+        brass(t, m, d, 0.14, bgmGain);
+        brass(t, m - 12, d, half ? 0.1 : 0.06, bgmGain);
+        if (half) choir(t, m, d, 0.05);
+      }
+      if (inBar === 0) {
+        const dur = 4 * BEAT;
+        ch.forEach(c => choir(t, 60 + c, dur * 0.95, 0.035));
+        strings(t, 36 + ch[0], dur * 0.95, 0.12);
+        strings(t, 48 + ch[0], dur * 0.95, 0.06);
+        timpani(t, 36 + (ch[0] % 12 >= 7 ? ch[0] - 12 : ch[0]), bar % 4 === 0 ? 0.6 : 0.4);
+        if (bar % 4 === 0) noise(t, 2, 0.05, 6000, 'highpass');
+      }
+      if (inBar === 4) timpani(t, 31 + (ch[2] % 12), 0.25);
+      // 8小節目と16小節目の終わりにティンパニのロールとシンバル
+      if ((bar === 7 || bar === 15) && inBar >= 4) {
+        for (let r = 0; r < 4; r++) timpani(t + r * SUB * BEAT / 4, 31, 0.12 + 0.05 * r);
+        if (inBar === 4) swell(t, 2 * BEAT, 0.12);
+      }
       nextT += SUB * BEAT; step++;
     }
   }
@@ -153,5 +205,14 @@
     return on;
   }
 
-  root.Sound = { play, toggle, isOn: () => on };
+  // 試聴用：BGMを sec 秒ぶん録音して AudioBuffer を返す
+  function renderBgm(sec) {
+    const save = { ctx, master, bgmGain, seGain, noiseBuf, nextT, step, on };
+    const off = new OfflineAudioContext(2, 44100 * sec, 44100);
+    on = true; init(off); nextT = 0.05; step = 0;
+    while (nextT < sec - 0.5) { const t = nextT; Object.defineProperty(ctx, 'currentTime', { value: t, configurable: true }); schedule(); }
+    return off.startRendering().then(buf => { ({ ctx, master, bgmGain, seGain, noiseBuf, nextT, step, on } = save); return buf; });
+  }
+
+  root.Sound = { play, toggle, isOn: () => on, renderBgm };
 })(this);

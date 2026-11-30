@@ -8,7 +8,7 @@
   const RATE = [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9]; // 1段上がるごとに生産10倍（畑は毎秒農夫10、集団農場は毎秒畑100）
   const PLAN_LEN = 5 * 86400 * 1000; // 1回の計画は最大5日
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
-  const COST_PREV = [10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e9, 1e11, 5e11];
+  const COST_PREV = [10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e9, 1e11, 2e12];
   // どの施設にも大元の資源（キャベツ・鋼材など）が要る
   const COST_RES = [0, 1e3, 1e6, 1e15, 1e20, 1e30, 1e40, 1e60, 1e80, 1e90];
   // 同志は産業ごとに一律（どの段でも同じ人数）
@@ -96,8 +96,8 @@
   const PT_WEIGHT = [1, 10, 100, 1000];
   function planGain(s) {
     let sum = 0;
-    INDUSTRIES.forEach((d, i) => { const e = Math.log10(1 + Math.max(0, s.ind[d.id].res) * PT_WEIGHT[i]) - 14; if (e > 0) sum += e; });
-    return Math.floor(sum / 3);
+    INDUSTRIES.forEach((d, i) => { const e = Math.log10(1 + Math.max(0, s.ind[d.id].res) * PT_WEIGHT[i]) - 14; if (e > 0) sum += e * (i + 1); }); // 鉄鋼×2・兵器×3・宇宙開発×4
+    return Math.floor(sum / 6);
   }
   function planEnd(s) { return s.planStart + PLAN_LEN; }
   // now まで進める。期限を過ぎたら自動で次の計画へ（何回でも）
@@ -153,15 +153,20 @@
 
   // ---- 倍率・レート ----
   function unlocked(s, id) { return s.rank >= IND[id].unlockRank; }
-  function mult(s, id) { return (1 + s.ind[id].research) * (1 + 0.1 * s.medals) * (1 + 0.25 * s.rank) * (1 + 0.5 * upLv(s, 'harvest')); }
-  function comradeRate(s) { return Math.pow(1 + s.tower, 2) * (1 + 0.1 * s.medals) * (1 + 0.5 * s.rank) * (1 + 0.5 * upLv(s, 'mobilize')); }
+  // 他の産業の資源を持っているほど国全体が強くなる（1桁ごと）
+  function digits(x) { return x >= 1 ? Math.floor(Math.log10(x)) : 0; }
+  function steelBonus(s) { return 1 + 0.01 * digits(s.ind.steel.res); }  // 鋼材：全資源の生産 +1%/桁
+  function armsBonus(s) { return 1 + 0.01 * digits(s.ind.arms.res); }    // 砲弾：同志 +1%/桁
+  function fuelLuck(s) { return Math.floor(digits(s.ind.space.res) / 10); } // 燃料：幸運の確率 +1%/10桁
+  function mult(s, id) { return steelBonus(s) * (1 + s.ind[id].research) * (1 + 0.1 * s.medals) * (1 + 0.25 * s.rank) * (1 + 0.5 * upLv(s, 'harvest')); }
+  function comradeRate(s) { return armsBonus(s) * Math.pow(1 + s.tower, 2) * (1 + 0.1 * s.medals) * (1 + 0.5 * s.rank) * (1 + 0.5 * upLv(s, 'mobilize')); }
   // tier の生成物の毎秒増加量（tier=-1 は資源）
   function rateOf(s, id, tier) {
     const u = s.ind[id].units;
     return (u[tier + 1] || 0) * RATE[tier + 1] * (tier === -1 ? mult(s, id) : 1 + s.ind[id].research);
   }
   // 幸運：毎秒の抽選
-  function luckChance(s) { return luckP(upLv(s, 'luckP')) / 100; }
+  function luckChance(s) { return Math.min(95, luckP(upLv(s, 'luckP')) + fuelLuck(s)) / 100; }
   function luckMult(s) { return luckM(upLv(s, 'luckM')); }
 
   // dt 秒ぶん生産（f は倍率）。増えるのは整数だけ（端数は次に持ち越し）
@@ -324,7 +329,7 @@
   }
 
   const api = { RANKS, TIERS, INDUSTRIES, IND, PLAN_UPS, migrate, upLv, upCost, buyUp, planGain, newPlan,
-    luckChance, luckMult, PLAN_LEN, planEnd, advance, newState, second, tick, offline, unlocked, mult, comradeRate, rateOf,
+    steelBonus, armsBonus, fuelLuck, luckChance, luckMult, PLAN_LEN, planEnd, advance, newState, second, tick, offline, unlocked, mult, comradeRate, rateOf,
     cost, unitCost, maxAffordable, buy, towerCost, buyTower, researchCost, buyResearch, speech, harvest,
     progress, missionText, canClaim, claim, rankName, fmt, makeMissions };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.G = api;
