@@ -10,7 +10,7 @@
   // 1つ下の段を何個使うか（上の段ほど急に高くなる）
   const COST_PREV = [10, 50, 100, 150, 200, 300, 500, 1000, 2000, 10000];
   // どの施設にも大元の資源（キャベツ・鋼材など）が要る
-  const COST_RES = [0, 1e3, 1e5, 1e7, 1e9, 1e11, 1e13, 1e15, 1e17, 1e19];
+  const COST_RES = [0, 1e3, 1e6, 1e9, 1e12, 1e15, 1e18, 1e22, 1e26, 1e30];
   // 同志は産業ごとに一律（どの段でも同じ人数）
 
   const INDUSTRIES = [
@@ -86,7 +86,7 @@
   function luckP(lv) { return lv * 2; }          // %
   function luckM(lv) { return 2 + lv; }           // 倍
   function upLv(s, id) { return (s.plan && s.plan.up[id]) || 0; }
-  function upCost(s, id) { return Math.ceil(2 * Math.pow(1.42, upLv(s, id))); }
+  function upCost(s, id) { return Math.ceil(2 * Math.pow(1.5, upLv(s, id))); }
   function buyUp(s, id) {
     const u = PLAN_UPS.find(x => x.id === id), c = upCost(s, id);
     if (!u || upLv(s, id) >= u.max || s.plan.pts < c) return false;
@@ -304,14 +304,20 @@
   function rankName(s) { return RANKS[Math.min(s.rank, RANKS.length - 1)] + (s.stars ? '★' + s.stars : ''); }
 
   // ---- 表示 ----
-  const UNITS = [[1e48, '極'], [1e44, '載'], [1e40, '正'], [1e36, '澗'], [1e32, '溝'], [1e28, '穣'], [1e24, '秭'], [1e20, '垓'], [1e16, '京'], [1e12, '兆'], [1e8, '億'], [1e4, '万']];
+  // 単位は本家ふう：100万まではカンマ、その先 M・B・T、AA〜ZZ、AAA〜ZZZ…（1つ進むごとに1000倍）
+  function unitName(g) {
+    if (g === 2) return 'M'; if (g === 3) return 'B'; if (g === 4) return 'T';
+    const i = g - 5, letter = String.fromCharCode(65 + (i % 26));
+    return letter.repeat(2 + Math.floor(i / 26));
+  }
   function fmt(n) {
     if (!isFinite(n)) return '∞';
     if (n < 0) return '-' + fmt(-n);
-    if (n >= 1e52) return n.toExponential(2).replace('e+', 'e');
-    for (const [v, u] of UNITS) if (n >= v) { const x = n / v; return (x >= 100 ? Math.floor(x) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + u; }
-    if (n < 10 && n % 1) return n.toFixed(1);
-    return String(Math.floor(n));
+    if (n < 1e6) return (n < 10 && n % 1) ? n.toFixed(1) : Math.floor(n).toLocaleString('en-US');
+    let g = Math.floor(Math.log10(n) / 3);
+    let x = n / Math.pow(1000, g);
+    if (x >= 999.995) { g++; x /= 1000; }
+    return x.toFixed(2) + ' ' + unitName(g);
   }
 
   const api = { RANKS, TIERS, INDUSTRIES, IND, PLAN_UPS, migrate, upLv, upCost, buyUp, planGain, newPlan,
